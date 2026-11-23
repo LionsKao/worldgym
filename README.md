@@ -223,7 +223,7 @@ Pages（`functions/_middleware.js`）與 Worker 都只放行台灣 IP（拿不�
 - **不依 UA 回不同內容（no cloaking）**：爬蟲與一般使用者拿到的內容、JSON-LD、`llms.txt` 完全相同，UA 只用來決定放不放行（見「只開放台灣 IP」）。
 - 給爬蟲看的網址一律用 slug（可讀），短代碼只留給前端的分享網址與舊連結相容。
 
-細節與維護注意事項在 `CLAUDE.md` 的「伺服器端注入課表」。
+細節與維護注意事項在 `CLAUDE.md` 的「伺服器端注入課表」，完整設計在 `docs/ssr.md`。
 
 ## ⚡ 靜態資源快取
 
