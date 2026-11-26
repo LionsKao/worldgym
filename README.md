@@ -17,6 +17,7 @@
 - **查課表**：依星期（含「今天」「明天」快捷）、時段（06–11 / 12–17 / 18–23）、分店（111 間，依縣市分區可展開收合、可搜尋、可整個縣市或分區全選，也能依目前位置篩選 1／3／5 公里內的分店）、教室（團體／飛輪）、課程、老師組合查詢。結果同頁顯示；固定班一週只列一筆，8～14 天後的代課逐筆列出並標警示；超過 250 筆會提示縮小條件；國定假日改用假日課表（縮課）的課，星期兩個字標成紅色（日期清單人工維護，見 `script.js` 的 `REDUCED_SCHEDULE_DATES`）。點結果裡的老師名字可直接用該老師重新查詢。
 - **記住你的選擇**：上次勾選的條件存在瀏覽器（`localStorage`），「清除記憶」可分別清除篩選記憶與我的最愛；「我的最愛」在查詢結果頁底下按愛心加入，可自訂名稱、圖示與顏色，一鍵套用並查詢；長按（桌機右鍵）最愛可編輯、刪除、調整順序。
 - **深色模式**：通知頁最下面可切換淺色／深色，預設淺色（不跟隨系統設定），選擇只記在瀏覽器。
+- **語音搜尋**：篩選頁沒勾任何條件時，查詢鈕變成麥克風，講一句話（例如「台北大安 週三晚上 瑜珈」）就會自動勾好條件並查詢。桌面與 Android 用瀏覽器內建語音辨識；iPhone／iPad 錄最長 7 秒音訊上傳，由 Cloudflare Workers AI 轉成文字（不儲存錄音）。分店、課程、老師、星期、時段、教室都用字串比對，加拼音同音字容錯。
 - **分享**：結果頁右下角的複製鈕點開，可複製結果文字、分享網址（篩選條件編碼在網址裡，分店用短代碼），或下載一張課表圖片（手機寬度、含標題，用 [html2canvas](https://html2canvas.hertzen.com/) 在前端產生，不經伺服器）。
 - **推播提醒（PWA）**：加到主畫面後，結果列會出現鈴鐺，可登記單次通知，課前 30／60／90 分鐘自選。
 - **通知頁**：已登記的提醒清單、查詢量趨勢與老師／課程／分店查詢排行（公開）、寫信給作者（轉發到 Teams）。
@@ -34,9 +35,11 @@
 ├── theme-init.js                        # 淺色／深色主題初始化（只有 index.html 載入，必須同步載入、趕在第一次繪製前套用；同樣為了 CSP）
 ├── css-async.js                         # 非阻塞載入 Font Awesome CSS（同樣是為了 CSP；index.html、admin.html 都載入）
 ├── load-guard.js                        # 載入保險（只有 index.html 載入）：script.js 載入失敗或載入遮罩蓋太久時，在遮罩上顯示說明與「重新整理」鈕
+├── voice-search.js                      # 語音搜尋的比對引擎（分店／課程／老師／星期／時段／教室），第一次點麥克風才動態載入
 ├── admin.html / admin.js                # 後台：登入、報表（Chart.js）、手動重抓與清除孤兒資料
 ├── vendor/chart.umd.min.js              # Chart.js（vendor 進來，不吃 CDN）
 ├── vendor/html2canvas.min.js            # html2canvas（結果頁「下載圖片」用，點了才動態載入，同樣 vendor 進來）
+├── vendor/pinyin-pro.min.js             # 拼音轉換（語音搜尋的同音字容錯用，由 voice-search.js 非同步載入）
 ├── manifest.json / sw.js / icons/       # PWA 設定與 Service Worker（推播提醒用）
 ├── 403.html / 404.html / robots.txt / sitemap.xml / llms.txt   # sitemap.xml 與 llms.txt 是動態版失敗時的備援靜態檔
 ├── _headers                             # Pages 回應標頭：CSP 等安全標頭、CSS／JS／icon 的 30 天快取
@@ -206,7 +209,7 @@ Pages（`functions/_middleware.js`）與 Worker 都只放行台灣 IP（拿不�
 
 ### 安全標頭與 CSP
 
-所有頁面帶 `Content-Security-Policy`、`X-Frame-Options: DENY`（後台不能被嵌入）、`Strict-Transport-Security`、`Permissions-Policy`（只開 `geolocation=(self)`）等標頭，設定在 [`_headers`](_headers)。重點：
+所有頁面帶 `Content-Security-Policy`、`X-Frame-Options: DENY`（後台不能被嵌入）、`Strict-Transport-Security`、`Permissions-Policy`（`geolocation=(self)` 給分店依距離篩選、`microphone=(self)` 給語音搜尋，後者只在首頁；後台與 403／404 頁收回麥克風）等標頭，設定在 [`_headers`](_headers)。重點：
 
 - `script-src` **不含 `'unsafe-inline'`**：頁面裡不能寫 inline `<script>` 或 `onclick=`／`onload=` 之類的 inline 事件處理（會被擋，而且是靜默失效），要用外部檔，這也是 `ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js` 獨立成檔的原因。
 - **新增任何外部來源（CDN、字型、分析服務、新的 API 網域）都要同步改 CSP**。改完用本機開發伺服器（會套用 `_headers`）載入頁面，看主控台有沒有 `violates the following Content Security Policy`。萬用字元 `*.example.com` **不包含** `example.com` 本身，要另外列。
@@ -288,7 +291,7 @@ npm run check:branches -- --base=origin/main
 
 它只讀檔，檢查四處是否對得上；加 `--base=<git ref>` 還會驗證 seed 的順序「**只能往後附加**」——短代碼就是分店在陣列裡的位置，順序一變，舊的分享網址就會指到別間分店。
 
-**本站只收不用付費的團體課**，官網有、但沒收進來的分店（Express 店，有的另外只有 Studio X 付費課；另有一個草屯店的別名網址 `caotun`）都是刻意不收，記在 `worker/src/branches-excluded.js`（附理由），每月分店掃描不會再重複通知它們。收到「疑似新分店」的 Teams 通知時：有免費團課就加進 `branches-seed.js`（並同步其他三處）；不收就加進 `branches-excluded.js`。`check:branches` 也會檢查這份清單的格式，以及同一個 slug 不能同時出現在 seed 與不收清單。預售中、官網 sitemap 還沒有分店頁的分店（目前是桃園藝文）登記在同檔案的 `EXPECTED_MISSING_FROM_SITEMAP`，掃描不會把它當成疑似下架。
+**本站只收不用付費的團體課**，官網有、但沒收進來的分店（Express 店，有的另外只有 Studio X 付費課；另有一個草屯店的別名網址 `caotun`）都是刻意不收，記在 `worker/src/branches-excluded.js`（附理由），每月分店掃描不會再重複通知它們。收到「疑似新分店」的 Teams 通知時：有免費團課就加進 `branches-seed.js`（並同步其他三處）；不收就加進 `branches-excluded.js`。`check:branches` 也會檢查這份清單的格式，以及同一個 slug 不能同時出現在 seed 與不收清單。預售中、官網 sitemap 還沒有分店頁的分店登記在同檔案的 `EXPECTED_MISSING_FROM_SITEMAP`，掃描不會把它當成疑似下架。
 
 ## 🚀 部署
 

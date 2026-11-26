@@ -8,15 +8,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 文件分工
 
-`README.md` 是給人看的專案總覽；本檔是給 AI 協作者的維護細節（為什麼這樣設計、改動時要小心什麼）。兩邊重疊的資訊（資料表、API 端點、cron）以 `worker/schema.sql`、`worker/src/index.js` 的 `ROUTES`、`worker/wrangler.toml` 為準；改了行為就兩份文件都要檢查。**發現文件與實際行為矛盾時，先查證（讀程式、查 Dashboard 或 `wrangler deployments list`）再下結論，不要直接相信文件**——這份文件就曾經寫錯「Worker 沒有接 Git 自動部署」。較長的功能設計紀錄（為什麼這樣做、實機量到的數字、被推翻的做法）放在 `docs/`（網站不公開，會被 `_middleware.js` 擋掉），本檔只留現行設計與改動時的地雷；**要改該功能之前先讀對應的檔案**：[`docs/voice-search.md`](docs/voice-search.md)（語音搜尋）、[`docs/result-page-buttons.md`](docs/result-page-buttons.md)（結果頁底部按鈕列與下載圖片）、[`docs/favorites-and-theme.md`](docs/favorites-and-theme.md)（最愛的編輯、清除記憶、深色模式）、[`docs/easter-eggs.md`](docs/easter-eggs.md)（限時彩蛋與過期清單）、[`docs/query-api.md`](docs/query-api.md)（`/queryClasses` 防濫用與前端查詢流程）、[`docs/data-pipeline.md`](docs/data-pipeline.md)（D1 資料表、時間戳、爬蟲寫入）、[`docs/ssr.md`](docs/ssr.md)（伺服器端注入、動態 sitemap／llms.txt）、[`docs/admin-and-stats.md`](docs/admin-and-stats.md)（後台報表、公開排行、後台登入）、[`docs/branches.md`](docs/branches.md)（分店清單與收錄原則）。另有 [`docs/known-decisions.md`](docs/known-decisions.md)（已知且刻意不修的項目）與 [`docs/handoff.md`](docs/handoff.md)（換電腦／換帳號的交接檔），見下面「兩台電腦與換帳號」。
+`README.md` 是給人看的專案總覽；本檔是給 AI 協作者的維護細節（現行設計、改動時要小心什麼）。兩邊重疊的資訊（資料表、API 端點、cron）以 `worker/schema.sql`、`worker/src/index.js` 的 `ROUTES`、`worker/wrangler.toml` 為準；改了行為就兩份文件都要檢查。**發現文件與實際行為矛盾時，先查證（讀程式、查 Dashboard 或 `wrangler deployments list`）再下結論，不要直接相信文件。**較長的功能設計說明（現行設計與改動時的地雷）放在 `docs/`（網站不公開，會被 `_middleware.js` 擋掉），本檔只留摘要；**要改該功能之前先讀對應的檔案**：[`docs/voice-search.md`](docs/voice-search.md)（語音搜尋）、[`docs/result-page-buttons.md`](docs/result-page-buttons.md)（結果頁底部按鈕列與下載圖片）、[`docs/favorites-and-theme.md`](docs/favorites-and-theme.md)（最愛的編輯、清除記憶、深色模式）、[`docs/easter-eggs.md`](docs/easter-eggs.md)（限時彩蛋與過期清單）、[`docs/query-api.md`](docs/query-api.md)（`/queryClasses` 防濫用與前端查詢流程）、[`docs/data-pipeline.md`](docs/data-pipeline.md)（D1 資料表、時間戳、爬蟲寫入）、[`docs/ssr.md`](docs/ssr.md)（伺服器端注入、動態 sitemap／llms.txt）、[`docs/admin-and-stats.md`](docs/admin-and-stats.md)（後台報表、公開排行、後台登入）、[`docs/branches.md`](docs/branches.md)（分店清單與收錄原則）。另有 [`docs/known-limitations.md`](docs/known-limitations.md)（已知限制與刻意行為）與 [`docs/handoff.md`](docs/handoff.md)（換電腦／換帳號的交接檔），見下面「兩台電腦與換帳號」。
 
 ## 維護這份文件的規則
 
-本檔只放兩種東西：**現在是怎樣**、**改的時候要小心什麼**。做完功能、修完問題之後更新本檔時：
-- **只寫現行行為與地雷，不寫過程**：試過什麼、被推翻什麼、哪天誰說了什麼，這些在 `git log`（commit 訊息要寫詳細）。日期與使用者的決定，只有在解釋「為什麼這樣」需要時才留一句。
+所有 md 檔（本檔、`README.md`、`docs/`）只放兩種東西：**現在是怎樣**、**改的時候要小心什麼**。做完功能、修完問題之後更新文件時：
+- **只寫現行行為與地雷，不寫過程**：不寫開發紀錄、討論、決策過程（試過什麼、被推翻什麼、原本怎樣、哪天誰決定了什麼、實機回報的來龍去脈、測試了幾項），這些在 `git log`（commit 訊息要寫詳細）。**不寫日期與「使用者決定」**；一條規則需要理由時，寫它防止的問題（「不要這樣改，因為會…」），不寫它怎麼來的。
 - **不寫進度與待辦**（做到哪、還沒做什麼）：會馬上過期，要找進度看 `git log`。例外有兩種：有明確到期的暫時項目（限時彩蛋、臨時診斷檔 `sitemap-static.xml`）要寫明到期條件與過期後的刪除清單；換電腦／換帳號的交接狀態只放 `docs/handoff.md`（見「兩台電腦與換帳號」）。
-- **不寫會變的數字**（版號、檔案大小、筆數）：以程式與檢查腳本為準。
-- **某個功能的說明超過約 10 行，就把完整設計搬到 `docs/<功能>.md`**，本檔留摘要、地雷與連結；搬的時候原文逐字搬、不改寫，並在上面「文件分工」補一個連結。
+- **不寫會變的數字**（版號、檔案大小、筆數、使用者人數）：以程式與檢查腳本為準。
+- **某個功能的說明超過約 10 行，就把完整設計放到 `docs/<功能>.md`**，本檔留摘要、地雷與連結，並在上面「文件分工」補一個連結。
 - **新增或下線功能時，同步更新下面的「功能一覽」。**
 
 ## 兩台電腦與換帳號
@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 使用者會在兩台電腦（Windows、macOS）與兩個 Claude 帳號之間切換（用量用完時換帳號），所以：
 - **專案事實只放 repo（本檔與 `docs/`），不要放在 Claude 的自動記憶**：記憶存在各台電腦自己的 `~/.claude/projects/…/memory/`，不同步，換電腦就沒有。repo 是公開的，**任何地方都不能寫密鑰**；不適合公開的私人內容才放記憶。
 - **換帳號、換電腦前**：使用者說「準備交接」，就更新 [`docs/handoff.md`](docs/handoff.md)（做到哪、未 commit 的檔案、下一步、待使用者決定），commit 並 push；到另一邊 `git pull` 後說「讀交接檔」。交接檔每次**覆寫**、不累加，接手做完的項目就刪掉。push 到 `main` 會同時部署 Pages 與 Worker，但只改 `docs/` 時線上內容不變。
-- **「已知且刻意不修」的清單在 [`docs/known-decisions.md`](docs/known-decisions.md)**：做 code review、健康檢查、或收到外部審查報告時先對照它，不要當新發現重提。
+- **已知限制與刻意行為的清單在 [`docs/known-limitations.md`](docs/known-limitations.md)**：做 code review、健康檢查、或收到外部審查報告時先對照它，不要當新發現重提。
 - **新電腦第一次設定**：clone 後 `hosting/`、`worker/` 各跑一次 `npm install`；`worker/.dev.vars` 不在 git 裡，要手動建立（欄位見 README「本機開發」，密鑰值從原本的電腦或 Cloudflare 帶過去）；`.claude/settings.local.json` 也只在本機。macOS 的 shell 可以直接用本檔的 `cd a && b` 寫法，下面 PowerShell 的提醒只適用 Windows。
 - **用量吃緊時**：本檔每個 session 都會整份讀入，所以不要把功能細節加回來；一個功能的說明超過約 10 行就放 `docs/`。
 
@@ -60,10 +60,6 @@ World Gym 台灣課表查詢網站。純靜態前端 + Cloudflare Worker API + D
 | 靜態資源快取與版號、安全標頭與 CSP | `_headers` | 「靜態資源快取」、「安全標頭與 CSP」 |
 | 限時彩蛋：投票日印章（2026-11-28）、聖誕（12/21～12/26）、跨年煙火（12/31 00:00～1/1 02:00） | `script.js`、`style.css`、`newyear-fireworks.js`、`vendor/pure-snow.*` | 各「彩蛋：…」段落與其「過期後可刪」清單；過期整段刪 |
 
-## 進行中：全專案 code review（暫時）
-
-使用者正分組、分次重新做全專案的 code review（強度 xhigh），因為前期沒有用過。分組、每組的流程、進度與每組的發現都記在 [`docs/code-review-plan.md`](docs/code-review-plan.md)。**被要求「開始檢查第 N 組」時，先讀那份檔案並照裡面的流程做；沒被要求就不要自己開始跑。** 全部組別完成後，刪掉那個檔案與這一段。
-
 ## Commands
 
 ### Local dev
@@ -97,7 +93,7 @@ cd worker && npm run deploy     # 部署 API (wrangler deploy)
 ```bash
 worker/node_modules/.bin/wrangler pages deploy . --project-name worldgym --branch main
 ```
-**不要在 `hosting/` 下執行 `pages deploy ..`**：wrangler 是用「目前工作目錄」下的 `functions/` 找 Pages Functions，不是用部署目錄；在 `hosting/` 執行會找不到 `functions/`，整份 Functions（`_middleware.js` 的台灣 IP 限制、`index.js` 的伺服器端注入）都不會被打包上線。部署後可到 Dashboard → worldgym → 部署，確認該次部署有 Functions。（`hosting/package.json` 的 `deploy` 腳本已改成在根目錄執行。）
+**不要在 `hosting/` 下執行 `pages deploy ..`**：wrangler 是用「目前工作目錄」下的 `functions/` 找 Pages Functions，不是用部署目錄；在 `hosting/` 執行會找不到 `functions/`，整份 Functions（`_middleware.js` 的台灣 IP 限制、`index.js` 的伺服器端注入）都不會被打包上線。部署後可到 Dashboard → worldgym → 部署，確認該次部署有 Functions。（`hosting/package.json` 的 `deploy` 腳本就是在根目錄執行。）
 
 Worker tail logs: `cd worker && npm run tail`
 
@@ -119,7 +115,7 @@ cd worker && npm run check:branches -- --base=origin/main
 ```bash
 cd worker && npm run check:versions -- --base=origin/main
 ```
-CSS／JS／icon 快取 30 天，全靠 `?v=` 版號換新，版號是人工維護的。這支腳本只讀檔，檢查：每個引用本站資源的地方（三個 html、`manifest.json`、`sw.js` 的通知圖示、`script.js` 載入 Chart.js 的網址）都帶 `?v=` 且檔案存在、同一個檔案各處版號相同（例如 `style.css` 三頁要一樣）；**加上 `--base=<git ref>` 才會抓「檔案內容改了、版號沒加」**——這是最容易漏、一漏使用者最久一個月看到舊檔的錯誤。有錯誤 exit code 為 1。
+CSS／JS／icon 快取 30 天，全靠 `?v=` 版號換新，版號是人工維護的。這支腳本只讀檔，檢查：每個引用本站資源的地方（各個 html、`manifest.json`、`sw.js` 的通知圖示、`script.js` 動態載入 vendor 與語音／煙火程式的網址）都帶 `?v=` 且檔案存在、同一個檔案各處版號相同（例如 `style.css` 各頁要一樣）；**加上 `--base=<git ref>` 才會抓「檔案內容改了、版號沒加」**——這是最容易漏、一漏使用者最久一個月看到舊檔的錯誤。有錯誤 exit code 為 1。
 
 語音搜尋比對引擎的回歸測試（**改了 `voice-search.js`、別名表或 `index.html` 的分店 pill 之後、commit 前跑**，約 2 秒，細節見 `docs/voice-search.md` 的「比對引擎的回歸測試」）：
 ```bash
@@ -129,7 +125,7 @@ cd worker && npm run test:voice
 除了上面的兩支檢查腳本和語音比對測試，這個 repo 沒有其他測試，也沒有 lint／build 指令。
 
 ### 部署注意
-`hosting/wrangler.jsonc` 是另一套 Workers Assets 設定，`name: "worldgym-web"`，曾經對應過一個叫 `worldgym-web.lions2100.workers.dev` 的 Worker，但那個 Worker 已刪除——它跟 `worldgym.pages.dev` 是互相獨立、不互相依賴的兩個部署目標，且沒有 `functions/_middleware.js` 的台灣 IP 限制。不要再用 `npx wrangler deploy` 部署到它。
+`hosting/wrangler.jsonc` 是另一套 Workers Assets 設定（`name: "worldgym-web"`），它對應的 Worker（`worldgym-web.lions2100.workers.dev`）已刪除、不再使用；它跟 `worldgym.pages.dev` 是互相獨立的兩個部署目標，且沒有 `functions/_middleware.js` 的台灣 IP 限制。不要用 `npx wrangler deploy` 部署到它。
 
 **Pages 會把整個 repo 根目錄當成靜態資源發布，而且不會套用 `.assetsignore`**（那是 Workers Assets 的機制，Pages 沒有這個功能）。所以 `worker/`、`hosting/`、`docs/`、`*.md`、`.claude/`、`.gitignore` 這類不屬於網站的檔案，是靠 `functions/_middleware.js` 的 `isBlockedPath()` 一律回 404 擋掉（路徑先 decode 再比對，擋百分比編碼繞過）。新增不該公開的資料夾或檔案類型時，要記得加進 `BLOCKED_TOP_DIRS`。手動部署時，`worker/.dev.vars` 這類密鑰檔也會被上傳（雖然讀不到），部署前仍要確認它不在工作目錄裡。
 
@@ -141,10 +137,10 @@ common.js                            前台與後台共用的前端工具：API 
 ga-init.js                           GA4 初始化（只有 index.html 載入，必須同步載入；因 CSP 不允許 inline script 而獨立成檔）
 theme-init.js                        淺色／深色主題初始化（只有 index.html 載入，必須在 <head> 同步載入、趕在第一次繪製前貼 data-theme；同樣因 CSP 獨立成檔，見「深色模式」）
 css-async.js                         非阻塞載入 Font Awesome CSS（同樣因 CSP；index.html、admin.html 都載入）
-load-guard.js                        載入保險（只有 index.html 載入，放在 body 最後、common.js 與 script.js 之前；同樣因 CSP 獨立成檔）：載入遮罩蓋太久或 script.js／common.js 載入失敗時，在遮罩上顯示說明與「重新整理」鈕，見「查詢流程的地雷」③
+load-guard.js                        載入保險（只有 index.html 載入，放在 body 最後、common.js 與 script.js 之前；同樣因 CSP 獨立成檔）：載入遮罩蓋太久或 script.js／common.js 載入失敗時，在遮罩上顯示說明與「重新整理」鈕，見 `docs/query-api.md`
 voice-search.js                      語音搜尋的比對引擎（分店/課程/老師/星期/時段/教室），第一次點麥克風才動態載入（見「語音搜尋」）
 newyear-fireworks.js                 跨年煙火彩蛋（2026-12-31 ~ 2027-01-01 02:00），只在期間內才動態載入（見「彩蛋：跨年煙火」）；過期可刪
-manifest.json / sw.js / icons/       PWA + Service Worker（推播提醒用）。**`manifest.json` 的 `short_name` 與 `index.html` 的 `apple-mobile-web-app-title` 必須維持四個字「課表查詢」**（iPhone 加到主畫面後圖示下面只放得下四個中文，使用者 2026-10-22 指定；網站名稱一致化時這兩處排除在外）
+manifest.json / sw.js / icons/       PWA + Service Worker（推播提醒用）。**`manifest.json` 的 `short_name` 與 `index.html` 的 `apple-mobile-web-app-title` 必須維持四個字「課表查詢」**（iPhone 加到主畫面後圖示下面只放得下四個中文；網站名稱統一時這兩處排除在外）
 admin.html / admin.js                後台：登入、報表（Chart.js）、手動重抓與清除孤兒資料
 vendor/chart.umd.min.js              Chart.js，vendor 進來不吃 CDN
 vendor/html2canvas.min.js            結果頁「下載圖片」用，點了才動態載入，vendor 進來不吃 CDN（見 `docs/result-page-buttons.md`）
@@ -158,7 +154,7 @@ functions/_lib/                     注入設定與 SITE_ORIGIN（ssrConfig.js�
                                     分店查找表（branches.js）、D1 逾時與 Cache API 共用流程（util.js）、
                                     有課表的分店清單（scheduleBranches.js，sitemap 與 llms.txt 共用）、sitemap.js、llms.js
 _headers                             Pages 回應標頭：安全標頭與 CSP（見「安全標頭與 CSP」）、Permissions-Policy（語音搜尋需要 microphone=(self)，見「語音搜尋」）、CSS／JS／icon 的 30 天快取（見「靜態資源快取」）
-docs/                                較長的功能設計紀錄（清單見上面「文件分工」）、known-decisions.md、handoff.md，不公開（會被 _middleware.js 擋掉）；改該功能前先讀
+docs/                                較長的功能設計說明（清單見上面「文件分工」）、known-limitations.md、handoff.md，不公開（會被 _middleware.js 擋掉）；改該功能前先讀
 hosting/                             只用於本機開發（dev.mjs 啟動 wrangler 靜態伺服器），不是正式部署目標
 worker/
   src/index.js                      路由表 ROUTES（限流、後台驗證統一處理）/ CORS / 入口 / cron scheduled()；含 POST /transcribeVoice（iOS 語音搜尋的 Workers AI 轉文字，見「語音搜尋」）
@@ -179,7 +175,7 @@ worker/
   migrations/                       針對既有正式資料庫的單張 table migration
 ```
 
-前端呼叫 `worker` 的 API（`/queryClasses` 等），API 讀寫 D1（`worldgym-schedule`）。`worker/wrangler.toml` 的 `[triggers]` 有五個 cron：`*/5 * * * *` 每 5 分鐘掃描課前推播是否到期；`0 19 * * *`、`0 9 * * *`（台灣時間 03:00/17:00）各自動重抓一次全部分店（需要 Workers Paid，單次執行 subrequest 上限拉到 1000 才跑得完 111 間分店；跑完會檢查結果，**失敗的分店達一半以上、整輪丟例外、或全部合計寫入 0 筆課程**就發 Teams 通知，一天最多兩則，少數幾間失敗不通知——入口是 `scrape.js` 的 `runScheduledScrape`，後台手動重抓不發；爬蟲失敗時 D1 保留舊資料、網站照常運作，所以沒有這則通知就沒人會發現課表在變舊）；`0 20 1 * *`（cron 是 UTC：UTC 1 號 20:00＝台灣每月 2 號 04:00）做兩件互不相關的事：把當月以前（實務上是剛結束的上個月）的報表明細壓縮成月度彙總並刪掉明細，以及另外清掉 `query_access_log` 90 天前的紀錄（90 天只針對這張表）；`0 21 2 * *`（UTC 2 號 21:00＝台灣每月 3 號 05:00）跑分店清單掃描。也可以透過 `admin.html` 手動觸發重抓。
+前端呼叫 `worker` 的 API（`/queryClasses` 等），API 讀寫 D1（`worldgym-schedule`）。`worker/wrangler.toml` 的 `[triggers]` 有五個 cron：`*/5 * * * *` 每 5 分鐘掃描課前推播是否到期；`0 19 * * *`、`0 9 * * *`（台灣時間 03:00/17:00）各自動重抓一次全部分店（需要 Workers Paid，單次執行 subrequest 上限拉到 1000 才跑得完全部分店；跑完會檢查結果，**失敗的分店達一半以上、整輪丟例外、或全部合計寫入 0 筆課程**就發 Teams 通知，一天最多兩則，少數幾間失敗不通知——入口是 `scrape.js` 的 `runScheduledScrape`，後台手動重抓不發；爬蟲失敗時 D1 保留舊資料、網站照常運作，所以沒有這則通知就沒人會發現課表在變舊）；`0 20 1 * *`（cron 是 UTC：UTC 1 號 20:00＝台灣每月 2 號 04:00）做兩件互不相關的事：把當月以前（實務上是剛結束的上個月）的報表明細壓縮成月度彙總並刪掉明細，以及另外清掉 `query_access_log` 90 天前的紀錄（90 天只針對這張表）；`0 21 2 * *`（UTC 2 號 21:00＝台灣每月 3 號 05:00）跑分店清單掃描。也可以透過 `admin.html` 手動觸發重抓。
 
 ### D1 資料表（完整定義見 worker/schema.sql）
 
@@ -227,24 +223,24 @@ Pages（`functions/_middleware.js`）與 Worker（`worker/src/index.js` 開頭�
 - 首頁公開排行的四個端點用 `cachedStats()` 在 isolate 記憶體再快取 5 分鐘，改這幾個端點時別繞過它；折線圖 Y 軸上限由 `niceAxisMax()` 決定，不要改回讓 Chart.js 自己算。
 - **公開打點端點要驗證內容，不能什麼字串都收**：分店名稱必須在 `branches-seed.js`、老師與課程名稱必須在 `meta_filter_options`、`clientId` 必須是 UUID（轉小寫）、`resultCount` 上限 1200、JSON body 上限 32KB（`readJson`）。新增會顯示在公開頁面上的打點時照這個原則做。
 
-**縮課日標記**：國定假日（含補假）當天，分店改用假日課表，開課時間大多落在整點或 30 分（平常平日是每堂隔 10 分鐘），官方資料沒有任何假日欄位。`script.js` 的 `REDUCED_SCHEDULE_DATES`（目前是 `2026-10-24`、`2026-10-25`、`2026-10-26` 光復節連假：週六、週日、補假週一）是**人工維護的日期清單**，**只看日期**：結果列裡日期在清單裡的課（所有分店、所有課）都會把「週一」這類星期兩個字變成紅色（`.result-reduced-weekday`，用 `--coral`、跟最愛預設的紅同一個；只改顏色，沒有圖示、日期或提示）。**刻意不加「開課時間是整點或 30 分」的條件**：實測 10/26 有 16 間分店、33 堂課在 :10／:20／:40／:50 開始（例如長春 09:40 的瑜伽球），但整天仍是假日課表，用開課時間判斷會漏標（使用者 2026-10-20 確認）。**每次有新的補假日期就要手動加進清單**；連假裡的週六日要是也縮課（光復節連假的 10/24、10/25 使用者 2026-10-22 確認有縮課），也要一起列進去；一般週末本來就是假日課表、不是縮課，不要整批列。資料庫只存今天起 8 天內的完整課表，第 8～14 天只有代課，所以假日在 8 天以外時，列出來的只有代課、紅字也看不到完整情況。
+**縮課日標記**：國定假日（含補假）當天，分店改用假日課表（開課時間大多落在整點或 30 分，平常平日是每堂隔 10 分鐘），官方資料沒有任何假日欄位。`script.js` 的 `REDUCED_SCHEDULE_DATES` 是**人工維護的日期清單**（內容以程式為準），**只看日期**：結果列裡日期在清單裡的課（所有分店、所有課）都會把「週一」這類星期兩個字變成紅色（`.result-reduced-weekday`，用 `--coral`、跟最愛預設的紅同一個；只改顏色，沒有圖示、日期或提示）。**刻意不加「開課時間是整點或 30 分」的條件**：假日課表裡仍有些課在 :10／:20／:40／:50 開始，用開課時間判斷會漏標。**每次有新的補假日期就要手動加進清單**；連假裡的週六日要是也縮課，也要一起列進去；一般週末本來就是假日課表、不是縮課，不要整批列。資料庫只存今天起 8 天內的完整課表，第 8～14 天只有代課，所以假日在 8 天以外時，列出來的只有代課、紅字也看不到完整情況。
 
 **我的最愛的編輯**：最愛只存在 localStorage `wg_favorites`，**沒有 id、用陣列位置辨識**；編輯入口是長按晶片（短按仍是套用並查詢，所以編輯不能綁在一般點擊上）；編輯只改名稱／圖示／顏色／順序，`state`（篩選條件）不動。編輯與刪除只送 GA 事件，**不打 `/trackFavorite`**。「長按最愛可以編輯」的提示 pill 是永久的。**最愛晶片的彩虹／奶油底色與紅綠斜紋樣式（`.fav-rainbow*`、`.fav-cream*`、`.fav-xmas-stripe`、`FAV_RAINBOW_CLASSES`、相關 CSS 變數）要永久保留**，不然已存成那些顏色的最愛會失去底色。完整說明見 [`docs/favorites-and-theme.md`](docs/favorites-and-theme.md)。
 
-**結果頁底部按鈕列**（使用者 2026-10-29 決定；以前「加到最愛」在篩選頁最下面的設定卡，現在那張卡整個移除）：由左到右是粉色愛心 `#addFavoriteBtn`、返回、綠色複製鈕 `#copyMenuBtn`。完整設計與取捨（GA 數字、下載圖片的各種限制、iOS 處理與實機回報的來龍去脈）在 [`docs/result-page-buttons.md`](docs/result-page-buttons.md)，**改這排按鈕或下載圖片之前先讀**。改動時的地雷：
+**結果頁底部按鈕列**：由左到右是粉色愛心 `#addFavoriteBtn`、返回、綠色複製鈕 `#copyMenuBtn`（「加到最愛」只有這個入口）。完整設計（下載圖片的各種限制、iOS 處理）在 [`docs/result-page-buttons.md`](docs/result-page-buttons.md)，**改這排按鈕或下載圖片之前先讀**。改動時的地雷：
 - **愛心**開 `#addFavoriteModal`（新增模式）。這組篩選已經在最愛裡就變灰，用 `.gray-btn`＋`aria-disabled`，**不是 `disabled`**（才按得下去、顯示提示「這組篩選已經是最愛了」）；比對用 `filterStateKey()`（每組值排序後比），`updateFavoriteHeart()` 在 `showResultView()` 與 `renderFavorites()` 呼叫。
-- **複製鈕**點開往上長出三顆**純圖示**按鈕（使用者決定不要文字）：複製文字、複製連結、下載圖片。GA 事件 `copy_results`、`share_url` 名稱不能改（維持跟舊數字可比）。
+- **複製鈕**點開往上長出三顆**純圖示**按鈕（不放文字）：複製文字、複製連結、下載圖片。GA 事件 `copy_results`、`share_url` 名稱不能改（維持跟舊數字可比）。
 - **下載圖片**用 `vendor/html2canvas.min.js`，點了才動態載入（`loadHtml2Canvas()`）。截圖目標只有 `#resultArea`（課程列）；圖片寬度固定手機寬度、不透明；截圖期間會鎖住返回鈕與 `.page` 的點擊，避免截到不是點擊當下的畫面；html2canvas 畫不出模糊 `box-shadow`，所以用 `onclone` 拿掉所有 `.sheet` 的陰影。不想出現在圖裡的元素加 `data-export-exclude`，視覺隱藏的靠 `.visually-hidden`，**不要回頭在函式裡逐一列舉元素**。
 - **iOS／Safari**：`<a download>` 不會存檔，改顯示在 `#downloadImagePreviewModal` 讓使用者長按儲存（CSP 的 `img-src` 因此要有 `blob:`）；頁面上任何 `loading="lazy"` 的圖片會讓 html2canvas 在 Safari 永遠卡住，所以截圖前要先在**真實頁面**把它們改成 eager 並等載入（放在 `onclone` 無效）。桌面 Chrome 測不出這個問題，要實機 iPhone 驗證。
-- 能存最愛的前提是進得了結果頁：超過 250 筆（只提示縮小條件）或查無課程（只顯示提示）的組合都不進結果頁、存不了。使用者 2026-10-29 確認這是刻意的：查不到的組合存了也沒用，先看結果再決定要不要加。
+- 能存最愛的前提是進得了結果頁：超過 250 筆（只提示縮小條件）或查無課程（只顯示提示）的組合都不進結果頁、存不了：查不到的組合存了也沒用，先看結果再決定要不要加。
 - 第一次新增最愛的「長按可編輯」提示掛在愛心鈕上（文字「已加入最愛，回篩選頁長按可編輯」），不能掛在最愛晶片上：新增時 `#favoriteSheet` 是隱藏的，量不到位置，提示會跑到畫面外。
-- **沒有最愛時，篩選頁最上面的「我的最愛」卡片（`#favoriteSheet`）整張隱藏**（使用者 2026-11-11 決定；原本那張卡在沒有最愛時顯示一句「查詢後按結果頁下方的愛心加入最愛」，7 天活躍約 449 人、累計只有 134 人用過最愛，多數人每次開頁都先看到一張用不到的卡、真正的篩選被往下推）。做法：`renderFavorites()` 依有沒有最愛切換獨立 class `fav-none`（`style.css` 的 `#favoriteSheet.fav-none{display:none}`），**不碰 `hidden`**——`showFilterView` 等處會直接切 `hidden`，用 `hidden` 的話切回篩選頁時會把空卡片又翻出來；`index.html` 預設就帶 `fav-none`，載入時不會先閃一下。代價是篩選頁沒有地方介紹最愛了，入口只剩結果頁底部的愛心鈕。原本的空狀態提示 `FAVORITE_EMPTY_HINT` 與 `.fav-empty-hint` 已刪除；上面「長按最愛可編輯」的提示 pill 不受影響（有最愛才會出現）。刪掉最後一個最愛時整張卡會消失，下面內容會往上跳一下，使用者可接受。
+- **沒有最愛時，篩選頁最上面的「我的最愛」卡片（`#favoriteSheet`）整張隱藏**（多數人沒用過最愛，顯示一張用不到的卡只會把真正的篩選往下推）。做法：`renderFavorites()` 依有沒有最愛切換獨立 class `fav-none`（`style.css` 的 `#favoriteSheet.fav-none{display:none}`），**不碰 `hidden`**——`showFilterView` 等處會直接切 `hidden`，用 `hidden` 的話切回篩選頁時會把空卡片又翻出來；`index.html` 預設就帶 `fav-none`，載入時不會先閃一下。篩選頁沒有地方介紹最愛，入口只剩結果頁底部的愛心鈕；「長按最愛可編輯」的提示 pill 有最愛才會出現。刪掉最後一個最愛時整張卡會消失，下面內容會往上跳一下。
 
-**清除記憶分兩顆按鈕**：「清除篩選記憶」只清 `FILTER_MEMORY_KEYS` 列的 key 後重新整理，「清除我的最愛」只清 `wg_favorites` 並重畫最愛列；**不再整個 `localStorage.clear()`**，`wg_client_id`、`wg_theme` 等要保留。新增「篩選記憶」類的 localStorage key 時要記得加進 `FILTER_MEMORY_KEYS`。細節見 [`docs/favorites-and-theme.md`](docs/favorites-and-theme.md)。
+**清除記憶分兩顆按鈕**：「清除篩選記憶」只清 `FILTER_MEMORY_KEYS` 列的 key 後重新整理，「清除我的最愛」只清 `wg_favorites` 並重畫最愛列；**不要整個 `localStorage.clear()`**，`wg_client_id`、`wg_theme` 等要保留。新增「篩選記憶」類的 localStorage key 時要記得加進 `FILTER_MEMORY_KEYS`。細節見 [`docs/favorites-and-theme.md`](docs/favorites-and-theme.md)。
 
 **深色模式**：預設淺色、不跟隨系統，通知頁最下面有切換鈕，偏好存 `wg_theme=dark`（它是偏好、不是篩選記憶）。`theme-init.js` 在 `<head>` 同步載入、趕在第一次繪製前貼 `data-theme`；`style.css` 最後面的 `html[data-theme="dark"]` 區塊翻轉 CSS 變數，`--navy` 同時當底色與文字色，所以文字與邊框用 `--navy-ink`。**新增寫死的顏色（hex、rgba）時要回頭看深色長怎樣；圖表（Chart.js）顏色不要寫死 hex，用 `() => chartTheme().xxx`；`#loadingOverlay` 的底色必須是 `var(--paper,#fff)`**；只有 `index.html` 載入 `theme-init.js`。細節見 [`docs/favorites-and-theme.md`](docs/favorites-and-theme.md)。
 
-**語音搜尋**（使用者 2026-11-09 決定；2026-11-10 用 iPhone 實測通過後正式開放給所有人，沒有開關、沒有偏好設定）。完整設計、原因與實機數字在 [`docs/voice-search.md`](docs/voice-search.md)，**改語音相關程式（`script.js` 的語音區塊、`voice-search.js`、`/transcribeVoice`、後台語音面板）之前先讀**。改動時的地雷：
+**語音搜尋**（對所有人開放，沒有開關、沒有偏好設定）。完整設計與原因在 [`docs/voice-search.md`](docs/voice-search.md)，**改語音相關程式（`script.js` 的語音區塊、`voice-search.js`、`/transcribeVoice`、後台語音面板）之前先讀**。改動時的地雷：
 - **入口**：篩選頁**完全沒勾選任何篩選**時（`hasAnyFilterSelected()`），查詢鈕的放大鏡換成麥克風；比對出條件後**沒有確認畫面**，直接勾選並送出查詢。聖誕樹、投票日印章兩個彩蛋優先。**`#filterForm` 裡的文字輸入按 Enter 會觸發表單送出，沒勾篩選時就等於按下麥克風**，所以搜尋老師框的 `keydown` 在 `micEligible()` 時攔下 Enter 只收鍵盤（輸入法組字中的 Enter 不攔）；表單裡新增任何文字輸入都要照辦。
 - **雙軌**：桌面／Android 用原生 `SpeechRecognition`；iOS／iPadOS 完全不走它，改成錄音（上限 7 秒）上傳 Worker 的 `POST /transcribeVoice`、用 Workers AI（whisper-large-v3-turbo）轉文字，原因是 iOS 第二次之後底層音訊送不到辨識引擎（平台問題，JS 繞不過）。分流點是 `useRecorderVoice()`；兩條路徑的比對流程完全共用（`runVoiceProcessing()`）。
 - **狀態機**：`voiceRecognitionState` 四態（`idle`／`starting`／`listening`／`processing`），`starting` 起就鎖住重置鈕、通知鈕、六組篩選 checkbox，以及最愛晶片與分店區的距離／全選鈕（`setVoiceRecordingLock`；之後新增任何會改篩選或直接查詢的控制項，都要加進去，不然語音結果回來時會悄悄蓋掉手動的改動）；任何出口都要走 `resetVoiceUI()`，iOS 錄音的麥克風（每條 track 都要 `stop()`，橘點才會消失）也靠它放開。**`starting`／`processing` 期間的每一個等待都要有上限**（等麥克風、上傳含讀回應內容 `VOICE_TRANSCRIBE_TIMEOUT_MS`、載入比對引擎 `VOICE_ENGINE_LOAD_TIMEOUT_MS`），不然一卡住就停在這個狀態、篩選全被鎖住，只能重新整理；新增等待步驟比照辦理。
@@ -259,16 +255,15 @@ Pages（`functions/_middleware.js`）與 Worker（`worker/src/index.js` 開頭�
 - **彩蛋：投票日**（2026-11-28 當天，`VOTE_START_DATE`／`VOTE_END_DATE`，`?vote=1`）：查詢鈕變成「圈選印章」，全由 `style.css` 的 `html.vote #scheduleSubmitBtn` 處理、JS 的圖示邏輯沒改；**政治中立**，只用珊瑚與白，不放候選人、政黨、民調。
 - **彩蛋：聖誕節**（2026-12-21 ~ 12-26，`XMAS_START_DATE`／`XMAS_END_DATE`，`?xmas=1` 預覽全部、`?snow=1` 只預覽下雪）：下雪（動態載入 `vendor/pure-snow.*`，改了要把 `script.js` 裡的 `?v=` 加一）、查詢鈕換成樹、🎄分頁標題、紅綠斜紋標題、最愛選色視窗第一格的限時色票。
 - **彩蛋：跨年煙火**（2026-12-31 00:00 ~ 2027-01-01 02:00，`NEWYEAR_START`／`NEWYEAR_END`，`?newyear=1`）：載入時放一輪、只放一次；淺色使用者先暫時變深色（不寫 `wg_theme`），放完換回；程式在 `newyear-fireworks.js`，只在期間內才動態載入，改了要把 `script.js` 裡它的 `?v=` 加一；等待載入有上限 `NEWYEAR_LOAD_TIMEOUT_MS`，不能拖住載入遮罩。
-- **已下線**：同志遊行彩虹標題與紙片（2026-11-17 已刪，明年要用從 git 歷史找回）。
 - **過期後整段刪**（刪除清單在 docs/easter-eggs.md）；**唯一要留的是最愛晶片的彩虹底色與紅綠斜紋樣式**（見「我的最愛的編輯」）。明年要用就改日期。
 
 網站沒有帳號系統，「幾個人」的統計靠前端 `localStorage` 存的匿名 `wg_client_id`（`crypto.randomUUID()`），後端用 `COUNT(DISTINCT clientId)` 估算，不對應真實身分。
 
 ### 靜態資源快取
 **CSS、JS、icon 一律走 `_headers` 快取 30 天（`max-age=2592000`，不加 `immutable`，所以按重新整理仍會向伺服器確認）**：`style.css`、`script.js`、`common.js`、`admin.js`、`ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js`、`voice-search.js`、`vendor/*`、`icons/*`、`favicon.ico`。這套做法的前提是**所有引用處都帶 `?v=` 版號**，而且**內容改了就一定要把引用它的地方的版號加一**，否則使用者最久一個月看到舊的——改 JS／CSS／icon 時別忘了（版號的現值以實際檔案與 `check:versions` 為準，這份文件不記數字，記了下次改檔就過時）：
-- `style.css`：`index.html`、`admin.html`、`403.html`、`404.html` 四頁**要用同一個版號**（曾經各頁版號各自為政，後台和 404 頁吃到舊樣式）。
+- `style.css`：`index.html`、`admin.html`、`403.html`、`404.html` 四頁**要用同一個版號**。
 - `script.js`（只有 `index.html`）、`admin.js`（只有 `admin.html`）、`common.js`（兩頁都引用，都要排在自己的 script 之前，改了要兩個檔案裡的 `common.js?v=` 一起更新）。
-- `ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js`、`vendor/chart.umd.min.js`（`admin.html`，以及 `script.js` 的 `loadChartJs()`）、`vendor/html2canvas.min.js`（`script.js` 的 `loadHtml2Canvas()`）：都帶 `?v=`。`voice-search.js`（`script.js` 的 `loadVoiceSearch()`）、`newyear-fireworks.js`（`script.js` 的 `loadNewYearFireworks`，只在跨年期間載入）也一樣。改了這些檔案就把版號往上加——**`check:versions` 現在抓得到這三個延遲載入的 vendor／首次使用才載入的檔案**：它們原本是靠 `createVendorScriptLoader(url, ...)` 傳字面字串當參數載入，不是 `script.src = "..."`／`link.href = "..."` 賦值，腳本原本抓不到版號改了沒（`worker/scripts/check-versions.mjs` 的 `SOURCES` 已經補上 `createVendorScriptLoader\(` 這個分支，兩種寫法都認得）。
+- `ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js`、`vendor/chart.umd.min.js`（`admin.html`，以及 `script.js` 的 `loadChartJs()`）、`vendor/html2canvas.min.js`（`script.js` 的 `loadHtml2Canvas()`）：都帶 `?v=`。`voice-search.js`（`script.js` 的 `loadVoiceSearch()`）、`newyear-fireworks.js`（`script.js` 的 `loadNewYearFireworks`，只在跨年期間載入）也一樣。改了這些檔案就把版號往上加——`check:versions` 兩種載入寫法都認得：`script.src = "..."`／`link.href = "..."` 賦值，以及 `createVendorScriptLoader(url, ...)` 傳字面字串當參數（`worker/scripts/check-versions.mjs` 的 `SOURCES`）。
 - `icons/*`：`index.html`（`og:image`、`twitter:image`、`apple-touch-icon`、QR code）、`manifest.json`、`sw.js`（通知圖示）都帶 `?v=`，換圖就一起加。
 - 改完跑 `cd worker && npm run check:versions -- --base=origin/main`，它會抓「引用沒帶版號、各處版號不一致、內容改了版號沒加」。
 - 例外：`sw.js` 不長快取（Service Worker 本身要能隨時更新）；`favicon.ico` 是瀏覽器自己隱含請求的，沒辦法帶版號（換 favicon 最久一個月才會更新）；HTML、`manifest.json` 沒設，每次都會向伺服器確認。Font Awesome 圖示直接吃 cdnjs 的完整套件，`fa-` class 可以照官方圖示庫直接用。
@@ -277,16 +272,16 @@ Pages（`functions/_middleware.js`）與 Worker（`worker/src/index.js` 開頭�
 所有頁面都帶 `Content-Security-Policy`、`X-Frame-Options: DENY`（後台不能被嵌入）、`Strict-Transport-Security`、`Permissions-Policy`（`geolocation=(self)` 給分店依距離篩選用；`microphone=(self)` 給語音搜尋用，只在首頁生效——`/admin`、`/admin.html`、`/403`、`/404`（`.html` 會被 308 轉址到不帶副檔名的網址，實際提供頁面的是不帶副檔名那個，所以兩種都要寫）另外用 `! Permissions-Policy` 把從 `/*` 繼承來的值整個拔掉、重新設回 `microphone=()`，因為這三頁完全沒有語音搜尋的程式碼，依最小權限原則收回來。**Cloudflare Pages 的 `_headers`是「所有符合的規則一起套用、同一個標頭重複出現會用逗號接起來」，不是比較精確的路徑會蓋掉籠統的路徑**，所以不能只加一個更窄的路徑區塊就以為會贏過 `/*`，一定要搭配 `!` 才有效，見「語音搜尋」一段）等標頭。CSP 的重點：
 - **`script-src` 不含 `'unsafe-inline'`**：頁面裡不能再寫 inline `<script>` 或 `onclick=`/`onload=` 這類 inline 事件處理（會被擋、而且是靜默失效）。需要時放成外部檔（現有 `ga-init.js` 是 GA4 初始化，只有 `index.html` 載入，且必須同步載入；`theme-init.js` 是主題初始化，同樣只有 `index.html` 載入、必須同步載入；`css-async.js` 非阻塞載入 Font Awesome CSS，`index.html`/`admin.html` 都載入；`load-guard.js` 是載入保險，只有 `index.html` 載入）。`type="application/ld+json"` 不是可執行腳本，不受影響。
 - `style-src` 保留 `'unsafe-inline'`（HTML 裡有大量 `style=` 屬性）。
-- **新增任何外部來源（CDN、字型、分析服務、新的 API 網域）都要同步改 CSP**，否則在正式站被擋、本機看不出差別以外的問題；改完用本機 hosting 開發伺服器（會套用 `_headers`）載入頁面，看主控台有沒有 `violates the following Content Security Policy`。萬用字元 `*.example.com` **不包含** `example.com` 本身，要另外列（GA4 的 `analytics.google.com` 就是這樣漏掉過）。
+- **新增任何外部來源（CDN、字型、分析服務、新的 API 網域）都要同步改 CSP**，否則在正式站被擋、本機看不出差別以外的問題；改完用本機 hosting 開發伺服器（會套用 `_headers`）載入頁面，看主控台有沒有 `violates the following Content Security Policy`。萬用字元 `*.example.com` **不包含** `example.com` 本身，要另外列（例如 GA4 的 `analytics.google.com`）。
 - GA4 會打 `www.google.com.tw` 的受眾像素，所以 `img-src`/`connect-src` 有列這個在地化網域；站台只開放台灣 IP，不必列其他國家網域。
 - `img-src` 另外加了 `blob:`：下載圖片功能在 iOS 會把產生的圖片以 `blob:` URL 顯示在預覽視窗（見 `docs/result-page-buttons.md` 的「iOS 下載」），沒有這個會被 CSP 擋掉、圖片顯示不出來（本機測試看得出來，`console` 會印 `violates the following Content Security Policy`）。
 - 本機（localhost）載入時 Cloudflare Web Analytics beacon 會出現 CORS 錯誤，是因為 localhost 不是它登記的網域，跟 CSP 無關，可忽略。
 
 ### 後台登入
-密碼是 `MANUAL_SCRAPE_TOKEN`，登入成功換發 7 天效期、簽章的 session token（存 `localStorage`，用 `X-Admin-Token` header 帶）。**登入失敗鎖定（同一 IP 連續輸錯 5 次鎖 15 分鐘）是非原子的 KV 讀後寫，擋不住同時送出的暴力猜測，使用者決定不修，所以 `MANUAL_SCRAPE_TOKEN` 必須維持長的隨機字串**；登出會在伺服器端作廢「現在以前簽發的全部」session；只有 `/verifyAdminToken` 明確回 401／403 才清掉存在 `localStorage` 的 session，被鎖定、網路錯誤、逾時、5xx 都保留。session 簽章金鑰見下面的 `ADMIN_SESSION_SECRET`。完整說明（鎖定與登出的細節、`admin.html` 登入框為什麼預設 `hidden`）見 [`docs/admin-and-stats.md`](docs/admin-and-stats.md)。
+密碼是 `MANUAL_SCRAPE_TOKEN`，登入成功換發 7 天效期、簽章的 session token（存 `localStorage`，用 `X-Admin-Token` header 帶）。**登入失敗鎖定（同一 IP 連續輸錯 5 次鎖 15 分鐘）是非原子的 KV 讀後寫，擋不住同時送出的暴力猜測（已知限制），所以 `MANUAL_SCRAPE_TOKEN` 必須維持長的隨機字串**；登出會在伺服器端作廢「現在以前簽發的全部」session；只有 `/verifyAdminToken` 明確回 401／403 才清掉存在 `localStorage` 的 session，被鎖定、網路錯誤、逾時、5xx 都保留。session 簽章金鑰見下面的 `ADMIN_SESSION_SECRET`。完整說明（鎖定與登出的細節、`admin.html` 登入框為什麼預設 `hidden`）見 [`docs/admin-and-stats.md`](docs/admin-and-stats.md)。
 
 ## Secrets
 
 `worker/.dev.vars`（gitignore，不進版控）本機開發用，需要 `MANUAL_SCRAPE_TOKEN` / `QUERY_TOKEN_SECRET` / `VAPID_PRIVATE_KEY`，`TEAMS_WEBHOOK_URL` 與 `ADMIN_SESSION_SECRET` 選填。正式環境五個 secret 都用 `npx wrangler secret put <名稱>` 設定（`MANUAL_SCRAPE_TOKEN`、`QUERY_TOKEN_SECRET`、`VAPID_PRIVATE_KEY`、`ADMIN_SESSION_SECRET`、`TEAMS_WEBHOOK_URL`；`QUERY_TOKEN_SECRET` 沒設會讓 `/queryClasses` 變 500；`TEAMS_WEBHOOK_URL` 沒設則留言端點回 503、月度掃描與爬蟲失敗通知靜默略過）。secret 是 Worker 的執行期設定，Git 自動部署不會洗掉它們；wrangler 讀不出 secret 的值，只能覆寫。
 
-`ADMIN_SESSION_SECRET`（選填但建議設，至少 32 字元的隨機字串，`npx wrangler secret put ADMIN_SESSION_SECRET`）：後台 session token 的簽章金鑰。沒設或少於 32 字元就退回舊做法——從 `MANUAL_SCRAPE_TOKEN` 做無鹽 SHA-256 衍生，session token 一旦外洩，攻擊者能離線猜登入密碼；設了獨立金鑰就沒有這個問題。**設定或更換它會讓目前所有後台登入失效**（要重新輸入密碼一次），因為兩種金鑰簽出來的 token 不通用。
+`ADMIN_SESSION_SECRET`（選填但建議設，至少 32 字元的隨機字串，`npx wrangler secret put ADMIN_SESSION_SECRET`）：後台 session token 的簽章金鑰。沒設或少於 32 字元就退回從 `MANUAL_SCRAPE_TOKEN` 做無鹽 SHA-256 衍生的金鑰，session token 一旦外洩，攻擊者能離線猜登入密碼；設了獨立金鑰就沒有這個問題。**設定或更換它會讓目前所有後台登入失效**（要重新輸入密碼一次），因為兩種金鑰簽出來的 token 不通用。

@@ -6,12 +6,11 @@
 
 ## 現在的狀態
 
-- 沒有進行中的程式變更。這次交接前剛整理過 md 文件：`CLAUDE.md` 瘦身（功能的完整設計原文逐字搬到 `docs/`）、新增本檔與 `docs/known-decisions.md`；Windows 那台的本機記憶已整理，備份在那台的 `~/.claude/backups/memory-worldgym-2026-11-23/`（只在那台）。
-- 全專案 code review 九組已全部跑完並 push。`docs/code-review-plan.md` 與 `CLAUDE.md`「進行中：全專案 code review」那一段**先保留**（使用者 2026-11-20 決定）。
+- 沒有進行中的程式變更。
 
 ## 待使用者決定／等外部結果
 
-- **Search Console 的 `sitemap.xml` 是否顯示「成功」**：成功後告訴 Claude，就刪 `/sitemap-static.xml`（根目錄靜態檔）與 `functions/_middleware.js` 的 `PUBLIC_CRAWLER_PATHS` 那一項；Search Console 裡那份 `sitemap-static.xml` 由使用者自己移除。這是 code review 唯一還開著的項目，結案後可以一併刪 `docs/code-review-plan.md` 與 CLAUDE.md 那一段（各組「不處理」的清單已併進 `docs/known-decisions.md`，刪檔不會遺失）。
+- **Search Console 的 `sitemap.xml` 是否顯示「成功」**：成功後告訴 Claude，就刪 `/sitemap-static.xml`（根目錄靜態檔）與 `functions/_middleware.js` 的 `PUBLIC_CRAWLER_PATHS` 那一項；Search Console 裡那份 `sitemap-static.xml` 由使用者自己移除。
 
 ## 近期到期的限時項目（細節與刪除清單在 `docs/easter-eggs.md`）
 
