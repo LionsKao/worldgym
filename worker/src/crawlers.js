@@ -7,7 +7,7 @@
 // /queryClasses；Worker 若一律 403，爬蟲渲染出來的就是空課表。
 // UA 可以偽造，但放行後能拿到的只是任何訪客都能公開查到的課表資料，而且 token 與每 IP 流量限制照舊，
 // 所以只拿 UA 決定「放不放行」，不會因 UA 不同而回不同內容（避免 cloaking）。
-export const CRAWLER_UA_PATTERN = /Googlebot|Google-InspectionTool|GoogleOther|Google-Extended|AdsBot-Google|Mediapartners-Google|APIs-Google|bingbot|BingPreview|Baiduspider|YandexBot|DuckDuckBot|GPTBot|ChatGPT-User|OAI-SearchBot|anthropic-ai|ClaudeBot|Claude-Web|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|MistralAI-User|CCBot|Bytespider|Amazonbot|Applebot|Meta-ExternalAgent|facebookexternalhit|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Diffbot/i;
+export const CRAWLER_UA_PATTERN = /Googlebot|Google-InspectionTool|Google-Site-Verification|GoogleOther|Google-Extended|AdsBot-Google|Mediapartners-Google|APIs-Google|bingbot|BingPreview|Baiduspider|YandexBot|DuckDuckBot|GPTBot|ChatGPT-User|OAI-SearchBot|anthropic-ai|ClaudeBot|Claude-Web|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|MistralAI-User|CCBot|Bytespider|Amazonbot|Applebot|Meta-ExternalAgent|facebookexternalhit|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Diffbot/i;
 
 // 海外爬蟲唯一能碰的路徑（含允許的 HTTP method）。寫入型（/track*、/registerReminder、留言等）、
 // 後台與統計端點一律不放行：Googlebot 渲染頁面會觸發前端打點，放行會污染統計。

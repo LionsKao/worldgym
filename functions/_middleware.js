@@ -8,6 +8,8 @@ import { CRAWLER_UA_PATTERN } from "../worker/src/crawlers.js";
 // 要增減爬蟲只改那裡（Pages Functions 打包時本來就會把 import 的 worker/src 檔案一起包進去）。
 // Google-InspectionTool：Search Console「網址審查／即時測試」用的 UA，不含 Googlebot 字樣，
 // 之前沒放行導致從海外機房發出的即時測試一律 403（GoogleOther 是 Google 另一支通用爬蟲，一併補上）。
+// Google-Site-Verification：Search Console「擁有權驗證」（HTML 標記、HTML 檔案、Google Analytics 這幾種要抓頁面的方式）
+// 用的 UA，同樣不含 Googlebot 字樣，沒放行的話海外機房發出的驗證與定期複查都會 403、擁有權就驗不過。
 
 // robots.txt / sitemap.xml / llms.txt 本來就是公開給爬蟲與 AI 讀的，一律放行，不看 UA 也不看 IP：
 // Search Console 抓 sitemap 的 UA 不一定在上面的白名單內，海外抓取被 403 會顯示「無法讀取 Sitemap」；
