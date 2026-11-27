@@ -815,7 +815,7 @@ let activeTooltipAnchor = null;
 const voiceTooltipEl = document.getElementById("submitTooltip");
 // pillWarnTooltip（提示/警告訊息）跟 #submitTooltip（語音聆聽中提示）是兩個獨立定位的浮動元素，
 // 互不知道對方的存在；其中一個要出現時，如果另一個還在淡出轉場中（CSS transition 150ms），
-// 兩個會同時半透明疊在畫面上，文字糊成一團看不清楚（使用者實機截圖回報過）。這裡在「即將顯示
+// 兩個會同時半透明疊在畫面上，文字糊成一團看不清楚。這裡在「即將顯示
 // 其中一個」之前，先把另一個瞬間隱藏（暫時拔掉 transition、強制 reflow、再還原），不讓它有
 // 淡出的時間可以跟新出現的這個重疊；各自原本「自然消失」時仍然照舊淡出，不受影響。
 function hideTooltipElementImmediately(el){
@@ -1019,7 +1019,7 @@ document.getElementById("teacherGrid").addEventListener("change", (e) => {
 
 document.getElementById("resetFiltersBtn").addEventListener("click", (e) => {
   trackEvent("reset_filters", {});
-  cancelVoiceSearch(); // 使用者要求：清除篩選順便把語音搜尋狀態也收乾淨——沒有進行中的語音也安全（內部已判斷）
+  cancelVoiceSearch(); // 清除篩選順便把語音搜尋狀態也收乾淨——沒有進行中的語音也安全（內部已判斷）
   showPillWarning(e.currentTarget, "已清除所有篩選條件");
   FILTER_GROUPS.forEach(name => {
     document.querySelectorAll(`input[name="${name}"]`).forEach(input => { input.checked = false; });
@@ -1378,7 +1378,7 @@ function collapseChip(chip, done){
   chip.classList.add("removing");
   whenAnimationDone(chip, FAV_COLLAPSE_FALLBACK_MS, done);
 }
-// 按垃圾桶就直接刪，沒有二次確認（使用者決定）。
+// 按垃圾桶就直接刪，沒有二次確認（刻意設計）。
 favDeleteBtn.addEventListener("click", () => {
   if (!favEdit) return;
   const favs = getFavorites();
@@ -1445,7 +1445,7 @@ favModalSubmitBtn.addEventListener("click", () => {
 // 長得像最愛晶片、接在所有最愛後面，用會流動的彩虹底色。有最愛、而且還沒記為看過就會出現；
 // 「看過」的定義是 pill 完整出現在畫面上連續滿 FAV_EDIT_NOTICE_SEEN_MS（載入遮罩還在、分頁在背景、最愛列被藏起來
 // ——例如分享連結直接顯示查詢結果——都不算），滿了才寫記號，所以下一次載入就不再出現；點一下則收合並立刻記為看過。
-// 本來是 2026-11-01 就下線的暫時提示，2026-10-29 使用者決定改成永久、給第一次新增最愛的人用。
+// 這是永久的提示，給第一次新增最愛的人用。
 const FAV_EDIT_NOTICE_SEEN_MS = 2000;
 const FAV_EDIT_NOTICE_TICK_MS = 500;
 const FAV_EDIT_NOTICE_MAX_TICKS = 600; // 一直沒看到（例如停在查詢結果頁）時 5 分鐘後就不再偵測；沒記為看過，下次載入頁面會重新偵測
@@ -1552,7 +1552,7 @@ themeToggleBtn.addEventListener("click", () => {
 });
 renderThemeToggle();
 
-// 語音搜尋（使用者 2026-11-09 定案；2026-11-10 iOS 實機驗證通過後正式開放給所有人，不再有開關）：
+// 語音搜尋（對所有人開放，沒有開關）：
 // 篩選頁完全沒勾選任何篩選（跟 #resetFiltersBtn 呈現 .gray-btn 同一個條件，比查詢鈕原本的
 // isSearchValid() 更嚴格）時，查詢鈕圖示會從放大鏡換成麥克風，點下去語音輸入，
 // 自動比對出分店/老師/課程/星期/時段/教室並直接送出查詢——沒有「聽到了沒」的確認畫面；
@@ -1562,7 +1562,7 @@ renderThemeToggle();
 // （window.applyVoiceFilters／window.submitVoiceSearch，voice-search.js 比對完會呼叫這兩個）。
 const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
 function isSpeechRecognitionSupported(){ return !!SpeechRecognitionCtor; }
-// 雙軌（第十版，見 CLAUDE.md「語音搜尋」）：iOS／iPadOS 的 Safari（含加到主畫面的 PWA）SpeechRecognition 第二次
+// 雙軌（見 docs/voice-search.md）：iOS／iPadOS 的 Safari（含加到主畫面的 PWA）SpeechRecognition 第二次
 // 之後收不到音，是 WebKit 平台 bug、純 JS 繞不過，所以這類裝置完全不走 SpeechRecognition，改用 MediaRecorder
 // 錄最長 VOICE_RECORD_MAX_MS、上傳 Worker 的 /transcribeVoice 用 Workers AI 轉成文字，再丟進同一個比對引擎。
 // 其他裝置（桌面、Android）照舊用瀏覽器原生 SpeechRecognition，這條路徑一行都沒動。
@@ -1599,8 +1599,8 @@ function hasAnyFilterSelected(){
     document.querySelector(`input[name="${name}"]:checked`)
   );
 }
-// 麥克風出現條件故意比 isSearchValid()（只看分店/老師）更嚴格，鍵結 resetFiltersBtn 的灰色條件
-// （使用者 2026-11-09 確認）；聖誕樹／投票日印章兩個彩蛋也在同一顆按鈕上置換圖示，優先權更高——
+// 麥克風出現條件故意比 isSearchValid()（只看分店/老師）更嚴格，鍵結 resetFiltersBtn 的灰色條件；
+// 聖誕樹／投票日印章兩個彩蛋也在同一顆按鈕上置換圖示，優先權更高——
 // 這幾天麥克風完全不出現，彩蛋結束後自動恢復。
 function micEligible(){
   return isVoiceSupported() && voiceRecognitionState === "idle" && voiceMicPermission !== "denied"
@@ -1647,13 +1647,12 @@ if (isVoiceSupported() && navigator.permissions?.query){
   }).catch(() => {}); // 查不到（例如 Safari 不支援 "microphone" descriptor）就維持 "unknown"，退回 onerror 的 fallback
 }
 
-const loadVoiceSearch = createVendorScriptLoader("voice-search.js?v=25", () => !!window.WGVoiceSearch);
+const loadVoiceSearch = createVendorScriptLoader("voice-search.js?v=26", () => !!window.WGVoiceSearch);
 let activeRecognition = null;
 let voiceTimeoutTimer = null;
 const VOICE_RECOGNITION_TIMEOUT_MS = 6000;
-// iOS 錄音路徑（useRecorderVoice）：一次最長錄 7 秒（6 秒 → 8 秒 → 7 秒：2026-11-10 嫌 6 秒太短，一句話約 3～4 秒、扣掉開口前的停頓、
-// 講兩個條件會逼近 6 秒、滿了又被無聲截斷，所以放寬到 8 秒；2026-11-12 看後台平均音檔 148KB 已逼近 Worker 的 256KB 上限，
-// 使用者決定縮到 7 秒；它同時是成本與上傳量的天花板，也是沒再點一下時要等的時間）；
+// iOS 錄音路徑（useRecorderVoice）：一次最長錄 7 秒（太短會把講兩個條件的一句話無聲截斷——一句話約 3～4 秒、再扣掉開口前的停頓；
+// 太長則逼近 Worker 的 256KB 上傳上限；它同時是成本與上傳量的天花板，也是沒再點一下時要等的時間）；
 // 點下麥克風到真的拿到麥克風（getUserMedia 回來，中間可能卡在權限視窗）最多等 10 秒，比錄音上限寬，因為第一次要讓人看懂並按下權限視窗；
 // 上傳＋轉錄最多等 15 秒。三個時間都是起始值，沒有精確測試依據。
 const VOICE_RECORD_MAX_MS = 7000;
@@ -1663,7 +1662,7 @@ const VOICE_ENGINE_LOAD_TIMEOUT_MS = 10000; // 拿到文字後等 voice-search.j
 let activeRecorderSession = null; // iOS 錄音路徑目前這一次的 session（見 startRecorderVoiceSearch）
 let activeTranscribeController = null; // 正在上傳辨識的那一個請求（cancelVoiceSearch 要能中止它，不讓它白白跑完耗 Workers AI 額度）
 // 上一個 session 真的被瀏覽器收尾完（麥克風資源釋放）了嗎——下一次點麥克風要先確認這個是 true
-// 才能開始新的收音。實機 iOS 測試發現：stop()／abort() 兩種寫法都一樣，使用者回報第二次語音查詢
+// 才能開始新的收音。實機 iOS 測試發現：stop()／abort() 兩種寫法都一樣，第二次語音查詢會
 // 「完全沒聽到聲音」，懷疑是上一個 session 的底層音訊資源還沒真的釋放乾淨，新的 SpeechRecognition
 // 就搶著 start()，結果根本沒拿到真正的收音。**這裡刻意用同步的布林值查詢，不是 await 一個 promise**：
 // iOS Safari 的 SpeechRecognition.start() 要求必須在使用者點擊的同一個同步呼叫鏈裡觸發，中間只要
@@ -1673,7 +1672,7 @@ let activeTranscribeController = null; // 正在上傳辨識的那一個請求�
 // 等待，改成：還沒收尾完就直接放棄這次點擊、顯示提示，讓使用者自己再點一次（下一次點擊本身就是新的
 // 使用者手勢，到時候通常已經收尾完畢）。只有這個 session 自己的 onend／start() 例外會把它設回 true。
 let recognitionReady = true;
-// onend 事件觸發不等於 iOS 底層真的把麥克風硬體釋放乾淨：使用者實機回報過，onend 已經來過、
+// onend 事件觸發不等於 iOS 底層真的把麥克風硬體釋放乾淨：實機上看過，onend 已經來過、
 // recognitionReady 照理說已經能開始下一次，但緊接著點第二次麥克風時 UI 正常進入「聆聽中」
 // （紫色/紅色、脈衝環都有），手機狀態列卻只有麥克風圖示、沒有代表「真的在收音」的橘色圓點，
 // 等於完全沒收到音。緩衝一小段時間才把 recognitionReady 設回 true，讓太快點第二次的使用者
@@ -1731,8 +1730,8 @@ function showVoiceTooltip(compact = false){
 }
 // 按下麥克風到真的開始收音之間（"starting"）：瀏覽器／系統在開麥克風，這段畫面原本完全沒有回饋，
 // 使用者容易搶先開口、前幾個字沒收到。顯示「準備中」告訴他先等一下；
-// 進入 "listening" 時 showVoiceTooltip() 換成「聆聽中」，字一換就是「現在可以講了」的信號（使用者 2026-11-18 決定用「準備中」）。
-// 兩段式（使用者 2026-11-18 決定）：iOS 實機量到熟了之後（暖啟動）按下到開始錄約 0.33～0.39 秒，只會看到「準備中」一閃；
+// 進入 "listening" 時 showVoiceTooltip() 換成「聆聽中」，字一換就是「現在可以講了」的信號。
+// 兩段式：iOS 實機量到熟了之後（暖啟動）按下到開始錄約 0.33～0.39 秒，只會看到「準備中」一閃；
 // 第一次（冷啟動，Safari 約 1.2 秒、Chrome 約 1.7 秒且含權限視窗）等超過 VOICE_STARTING_SLOW_MS 還沒開始，
 // 就換成「麥克風啟動中」，讓人知道為什麼比較久。不預測冷暖（沒有 API 能事先知道，暖的狀態能撐多久也沒量過），
 // 純看實際等了多久。失敗、逾時、取消一律經過 resetVoiceUI() → hideVoiceTooltip()，不會留著。
@@ -1787,10 +1786,10 @@ function detachRecognitionHandlers(recognition){
 }
 // 拔掉處理器＋abort() 這組動作 cancelVoiceSearch()／handleVoiceTimeout() 都要做，抽成一個共用函式；
 // 回傳「有沒有真的中止到什麼」，讓 handleVoiceTimeout() 可以沿用原本「沒有 session 就整個不做事」的行為。
-// 使用者實機驗證過：就算改成每次都丟棄、強制下一次 new 全新物件，「沒聽到聲音」／「使用者自己按
+// 實機驗證過：就算改成每次都丟棄、強制下一次 new 全新物件，「沒聽到聲音」／「使用者自己按
 // 中止」這兩種會真的呼叫到這裡（abort()）的路徑，麥克風還是叫不醒——代表問題不在「這個 JS 物件」
 // 層級（新舊物件結果一樣），而是手動呼叫 abort()/stop() 這個動作本身，讓整個分頁底層的音訊硬體
-// 狀態卡住，不是靠換物件能救回來的（跟使用者更早回報的「必須整個關掉 App 才會好」是同一個現象）。
+// 狀態卡住，不是靠換物件能救回來的（跟「必須整個關掉 App 才會好」是同一個現象）。
 // 曾經試過「共用同一個物件、手動中止過就丟棄重建」的機制，驗證無效後已經拿掉，退回最簡單的寫法。
 function abortActiveRecognition(){
   if (!activeRecognition) return false;
@@ -1799,7 +1798,7 @@ function abortActiveRecognition(){
   return true;
 }
 // 目前唯一的呼叫端是「清除篩選」（#resetFiltersBtn）：那顆鈕在語音進行中是 disabled（setVoiceRecordingLock），
-// 所以實際上語音進行中碰不到這裡。以前還有「語音搜尋開關」（2026-11-10 拿掉）會在辨識中途取消，voiceRunId／
+// 所以實際上語音進行中碰不到這裡。以前還有「語音搜尋開關」會在辨識中途取消，voiceRunId／
 // isCurrent／取消上傳都是為它準備的；留著當防護，之後若有新的取消來源可以直接用。
 function cancelVoiceSearch(){
   abortActiveRecognition();
@@ -1979,7 +1978,7 @@ async function startRecorderVoiceSearch(){
   clearTimeout(voiceTimeoutTimer);
   voiceTimeoutTimer = setTimeout(() => stopRecorderSession(session), VOICE_RECORD_MAX_MS);
   voiceRecognitionState = "listening";
-  // 只顯示「聆聽中」、不加任何說明，提示框也縮到剛好包住文字：使用者 2026-11-10 要求 iOS 的實作差異
+  // 只顯示「聆聽中」、不加任何說明，提示框也縮到剛好包住文字：iOS 的實作差異
   // （錄音上傳、7 秒上限、平台 bug）不用讓使用者知道，這個網站靠圖示就看得懂怎麼操作。
   showVoiceTooltip(true);
   refreshSubmitIcon();
@@ -2592,7 +2591,7 @@ function collapseFilterSections(){
 // 縮課日：國定假日（含補假）當天，分店改用假日課表，開課時間大多落在整點或 30 分（平常的平日是每堂隔 10 分鐘，
 // 例如 08:40、09:50）。官方資料沒有任何標記，開課時間也不是可靠的條件（10/26 實測有 16 間分店、33 堂課
 // 在 :10／:20／:40／:50 開始，例如長春 09:40 的瑜伽球，但整天仍是假日課表），所以只靠人工維護的日期：
-// 那天所有分店的所有課都算縮課。連假裡的週六日若也縮課（使用者確認），要一起列進來，才會跟著標紅。
+// 那天所有分店的所有課都算縮課。連假裡的週六日若也縮課，要一起列進來，才會跟著標紅。
 // 每次有新的補假就把日期加進來；過期的日期留著無害，不用刪。
 const REDUCED_SCHEDULE_DATES = new Set([
   "2026-10-24", "2026-10-25", "2026-10-26", // 光復節連假（週六、週日、補假週一）
@@ -2950,8 +2949,7 @@ document.getElementById("shareUrlBtn").addEventListener("click", () => {
   copyTextWithToast(location.href, copyMenuBtn, "已複製網址到剪貼簿");
 });
 // 下載圖片：只有點了才載入 html2canvas（vendor 檔，體積不小，不跟著 script.js 一開始就載入）。
-// 截圖目標是 #resultArea（只有課程列）：2026-11-06 原本是「標題＋彩色長條＋結果列表白卡」整段，
-// 2026-11-07 使用者改成只要課程、不要標題與白卡，底色用頁面的米色（body 背景色），四周留 15px。
+// 截圖目標是 #resultArea（只有課程列，不含標題與白卡）：底色用頁面的米色（body 背景色），四周留 15px。
 // ignoreElements 排除的不是逐一列舉的元素，而是兩種通用判斷：①用 .visually-hidden（clip:rect() 技巧）藏起來的文字
 // （html2canvas 不支援 clip，會露出來，例如頁尾 SEO 文字、標題裡給讀屏器看的全名），不管站上哪裡用到這個技巧都一併擋掉；
 // ②標了 data-export-exclude 的元素，這是刻意不想出現在分享圖片裡的產品決策（PWA 小鈴鐺、廣告橫幅，見 index.html 與
@@ -3105,7 +3103,7 @@ downloadImageBtn.addEventListener("click", async () => {
   }
 });
 
-// 彩蛋：投票日（使用者 2026-11-06 決定，縣市長選舉 2026-11-28 是週六）：只有 11/28 當天，查詢鈕整顆變成「圈選印章」（白底、珊瑚色粗圓環加直線與斜線），
+// 彩蛋：投票日（縣市長選舉 2026-11-28，週六）：只有 11/28 當天，查詢鈕整顆變成「圈選印章」（白底、珊瑚色粗圓環加直線與斜線），
 // 11/29 零點起自動換回放大鏡。<html> 加 vote，畫面全由 style.css 的 html.vote 處理（用 CSS 畫，查詢中的轉圈圈與未選條件的灰色狀態照舊，不用改 JS 的圖示邏輯）。
 // 結束日是「不含當天」；網址加 ?vote=1 可以在期間外預覽（本機測試用）。過期之後這段與 style.css 的 html.vote 規則可以整段刪。
 const VOTE_START_DATE = "2026-11-28";
@@ -3114,11 +3112,11 @@ const voteActive = new URLSearchParams(location.search).get("vote") === "1"
   || (todayIso() >= VOTE_START_DATE && todayIso() < VOTE_END_DATE);
 if (voteActive) document.documentElement.classList.add("vote");
 
-// 彩蛋：聖誕節（使用者 2026-11-04 決定；2026-11-12 把下雪的日期改成跟其他聖誕彩蛋一樣，所以只有一段日期 XMAS_*）：
+// 彩蛋：聖誕節（下雪與其他聖誕彩蛋共用同一段日期 XMAS_*）：
 //   【下雪】vendor/pure-snow.js／.css（改過的 pure-snow，見檔頭說明），只在期間內才動態載入，平常不下載；
 //      數量由 #snow 的 data-count 決定（桌機 SNOW_COUNT_DESKTOP、手機 SNOW_COUNT_MOBILE）；開了「減少動態效果」就不下。
 //   a. 分頁標題的 💪 換成 🎄（只留一個 emoji）。 b. 標題「課表查詢」改紅綠斜紋（<html> 加 xmas，style.css 的 html.xmas）。
-//   c. 查詢鈕的放大鏡換成樹（fa-tree）。 d. 最愛選色視窗第一格放「紅綠斜紋」限時色票、最後一格的青色藏起來（html.xmas 切換，見 CLAUDE.md）。
+//   c. 查詢鈕的放大鏡換成樹（fa-tree）。 d. 最愛選色視窗第一格放「紅綠斜紋」限時色票、最後一格的青色藏起來（html.xmas 切換，見 docs/easter-eggs.md）。
 // 期間 2026-12-21 ~ 12-26，結束日是「不含當天」：12/26 當天還有、12/27 零點起不再出現。
 // 網址加 ?xmas=1 可以在期間外預覽全部（含下雪），加 ?snow=1 只預覽下雪（本機測試用）。
 // 過期之後這整段（含 vendor/pure-snow.*、html.xmas、聖誕色票的切換規則）可以刪；已存成紅綠斜紋的最愛照樣顯示（晶片樣式是永久的）。
@@ -3152,7 +3150,7 @@ function startSnow(){
   document.head.appendChild(script);
 }
 
-// 彩蛋：跨年煙火（使用者 2026-11-19 決定）：2026-12-31 00:00 ~ 2027-01-01 02:00（台灣時間，結束時間「不含」那一分鐘）。
+// 彩蛋：跨年煙火：2026-12-31 00:00 ~ 2027-01-01 02:00（台灣時間，結束時間「不含」那一分鐘）。
 // 流程（init() 收載入遮罩前後）：載入畫面（四塊色塊）還蓋著時，淺色模式的使用者先由白漸變成黑（暫時的深色，不寫 wg_theme）→
 // 收遮罩 → 放一輪煙火（全螢幕透明 canvas、點擊穿透）→ 放完由黑漸變回白 → 彩蛋結束，不會一直放。深色模式的使用者不換色、直接放。
 // 煙火程式在 newyear-fireworks.js，只在期間內才動態載入，平常不下載；開了「減少動態效果」就整個不做（連換色也不換）。
@@ -3167,7 +3165,7 @@ const NEWYEAR_FADE_MS = 1200; // 白↔黑漸變的秒數
 const NEWYEAR_LOAD_TIMEOUT_MS = 3000;
 const newYearActive = xmasParams.get("newyear") === "1"
   || (taipeiNowStamp() >= NEWYEAR_START && taipeiNowStamp() < NEWYEAR_END);
-const loadNewYearFireworks = createVendorScriptLoader("newyear-fireworks.js?v=5", () => !!window.WGFireworks);
+const loadNewYearFireworks = createVendorScriptLoader("newyear-fireworks.js?v=6", () => !!window.WGFireworks);
 let newYearTempDark = false; // 目前的深色是不是我們暫時切的
 // 淺色↔深色漸變：沿用主題切換的 theme-switching（style.css），只是把淡入淡出的秒數用 --theme-fade 拉長；
 // 全站顏色（含還蓋著的載入遮罩底色與那四塊色塊）一起變，所以看起來是整個畫面由白變黑。

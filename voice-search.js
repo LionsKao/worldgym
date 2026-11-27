@@ -11,7 +11,7 @@
 // 原本先選了體積小很多的 tiny-pinyin（3.5KB gzip），但實測它「用 Intl.Collator 排序做二分搜尋」
 // 的設計在現代瀏覽器的 ICU 資料下對一般常用字就不準（例如「北」轉成 bao、「橋」「前」「錢」都
 // 轉成 qie，對照本站真實分店名稱「站前」「北投」「板橋」都轉錯），換成內建完整字典、不依賴
-// Intl.Collator 排序的 pinyin-pro（145KB gzip，準確率換來的體積代價，使用者 2026-11-10 確認要準確優先）。
+// Intl.Collator 排序的 pinyin-pro（145KB gzip，準確率換來的體積代價，準確優先）。
 const loadPinyinPro = createVendorScriptLoader("vendor/pinyin-pro.min.js?v=1", () => !!window.pinyinPro);
 loadPinyinPro().catch((e) => console.error("pinyin-pro.min.js 載入失敗", e));
 

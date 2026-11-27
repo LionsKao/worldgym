@@ -493,7 +493,7 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
   30%{ opacity:1; transform:scale(1.08); max-width:var(--fav-w); }
   100%{ opacity:0; transform:scale(.4); max-width:0; padding-left:0; padding-right:0; margin-right:-6px; }
 }
-.fav-item i{ padding-right:6px; position:relative; top:2px; } /* 圖示的視覺中心比中文字高，往下推才對齊（1px 還是偏高，使用者 2026-10-29 要求再多推 1px） */
+.fav-item i{ padding-right:6px; position:relative; top:2px; } /* 圖示的視覺中心比中文字高，往下推才對齊（1px 還是偏高，所以是 2px） */
 
 .active-filters{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 .active-filter-tag{
@@ -672,7 +672,7 @@ html[data-theme="dark"] .qr-tooltip::after{ border-color:#fff transparent transp
 /* 切換主題的瞬間（script.js 暫時加上 theme-switching，約 0.4 秒後移除）：全站顏色一起淡入淡出。
    不常駐，免得平常的 hover、選取多一層過場、干擾條紋動畫；使用者設了「減少動態效果」就不做。
    淡入淡出的秒數用 --theme-fade（預設 .3s）：跨年煙火彩蛋把淺色模式暫時切成深色、放完再切回來時，
-   script.js 會在 <html> 暫時設成比較長的秒數，讓「由白變黑」看得出是漸變（見 CLAUDE.md「彩蛋：跨年煙火」）。 */
+   script.js 會在 <html> 暫時設成比較長的秒數，讓「由白變黑」看得出是漸變（見 docs/easter-eggs.md）。 */
 @media (prefers-reduced-motion:no-preference){
   html.theme-switching,
   html.theme-switching *,

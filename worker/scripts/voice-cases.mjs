@@ -96,7 +96,7 @@ export const CASES = [
   { say: "小威的課", teacher: ["小威"], room: BOTH_ROOMS },
   { say: "破音的課", teacher: ["黑黑", "Shawn"], room: BOTH_ROOMS, named: { teacher: ["黑黑", "Shawn"] }, note: "綽號對應兩位老師" },
   { say: "鐵板燒", teacher: ["Zac Wu"], room: BOTH_ROOMS },
-  { say: "瘋子豪的課", result: "no-match", note: "別名已由使用者刪除，不要補回" },
+  { say: "瘋子豪的課", result: "no-match", note: "別名已刪除，不要補回" },
 
   // ===== 同音字容錯（拼音）=====
   { say: "今天戰前的課", day: ["today"], branch: ["站前"], hit: ["今天戰前"], note: "戰前 → 站前（要有拼音）" },
