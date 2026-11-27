@@ -36,7 +36,7 @@
 - `cleanupStaleBranches` 一次要清超過約 99 間孤兒分店時會撞 100 個綁定參數上限：要一次從 seed 移除近百間分店才會碰到。
 - `branches` 資料表只寫不讀但不 DROP：每天約兩百多列寫入量很小；要移除得先部署停止寫入的程式、再對正式庫 `DROP TABLE`，順序一反舊程式每輪爬蟲都會出錯。
 - 分店超過 40 間時不把分店條件下推進 SQL：`queryClasses.js` 已有參數上限檢查，40 是有註解說明的取捨。
-- 提醒清單 `GET /myReminders?endpoint=...` 的推播 endpoint 會出現在網址（Worker 請求紀錄看得到）：endpoint 本身就是憑證，改 POST 要動前後端，紀錄只有站長自己看得到。
+- 提醒清單 `GET /myReminders?endpoint=...` 的推播 endpoint 會出現在網址（Worker 請求紀錄看得到）：endpoint 本身就是憑證，改 POST 要動前後端，紀錄只有維護者自己看得到。
 - 單次到期的提醒超過約 1000 筆（Workers 單次執行的 subrequest 上限）時，超過的會被丟掉。
 - 開課時間在凌晨 01:30 以前的課，「課前 90 分鐘」會落在前一天、登記時 `remindAt` 可能已過去：課表一般沒有這種時段。
 - 每月壓縮寫彙總表的 `INSERT OR REPLACE` 沒改成累加：現行寫法已讓兩輪同時跑變成空轉，而且寫入時間戳都是伺服器當下產生，不會有遲到的舊月份明細。

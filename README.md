@@ -14,14 +14,14 @@
 
 ## ✨ 功能
 
-- **查課表**：依星期（含「今天」「明天」快捷）、時段（06–11 / 12–17 / 18–23）、分店（111 間，依縣市分區可展開收合、可搜尋、可整個縣市或分區全選，也能依目前位置篩選 1／3／5 公里內的分店）、教室（團體／飛輪）、課程、老師組合查詢。結果同頁顯示；固定班一週只列一筆，8～14 天後的代課逐筆列出並標警示；超過 250 筆會提示縮小條件；國定假日改用假日課表（縮課）的課，星期兩個字標成紅色（日期清單人工維護，見 `script.js` 的 `REDUCED_SCHEDULE_DATES`）。點結果裡的老師名字可直接用該老師重新查詢。
+- **查課表**：依星期（含「今天」「明天」快捷）、時段（06–11 / 12–17 / 18–23）、分店（依縣市分區可展開收合、可搜尋、可整個縣市或分區全選，也能依目前位置篩選 1／3／5 公里內的分店）、教室（團體／飛輪）、課程、老師組合查詢。結果同頁顯示；固定班一週只列一筆，8～14 天後的代課逐筆列出並標警示；超過 250 筆會提示縮小條件；國定假日改用假日課表（縮課）的課，星期兩個字標成紅色（日期清單人工維護，見 `script.js` 的 `REDUCED_SCHEDULE_DATES`）。點結果裡的老師名字可直接用該老師重新查詢。
 - **記住你的選擇**：上次勾選的條件存在瀏覽器（`localStorage`），「清除記憶」可分別清除篩選記憶與我的最愛；「我的最愛」在查詢結果頁底下按愛心加入，可自訂名稱、圖示與顏色，一鍵套用並查詢；長按（桌機右鍵）最愛可編輯、刪除、調整順序。
 - **深色模式**：通知頁最下面可切換淺色／深色，預設淺色（不跟隨系統設定），選擇只記在瀏覽器。
 - **語音搜尋**：篩選頁沒勾任何條件時，查詢鈕變成麥克風，講一句話（例如「台北大安 週三晚上 瑜珈」）就會自動勾好條件並查詢。桌面與 Android 用瀏覽器內建語音辨識；iPhone／iPad 錄最長 7 秒音訊上傳，由 Cloudflare Workers AI 轉成文字（不儲存錄音）。分店、課程、老師、星期、時段、教室都用字串比對，加拼音同音字容錯。
 - **分享**：結果頁右下角的複製鈕點開，可複製結果文字、分享網址（篩選條件編碼在網址裡，分店用短代碼），或下載一張課表圖片（手機寬度、含標題，用 [html2canvas](https://html2canvas.hertzen.com/) 在前端產生，不經伺服器）。
 - **推播提醒（PWA）**：加到主畫面後，結果列會出現鈴鐺，可登記單次通知，課前 30／60／90 分鐘自選。
 - **通知頁**：已登記的提醒清單、查詢量趨勢與老師／課程／分店查詢排行（公開）、寫信給作者（轉發到 Teams）。
-- **後台**（`/admin`）：廣告、最愛、提醒的使用量報表、IP 存取紀錄、手動重抓課表。
+- **後台**（`/admin`）：廣告、最愛、提醒、語音的使用量報表、IP 存取紀錄、手動重抓課表。
 - **對搜尋引擎與 AI 友善**：單一分店網址會在伺服器端注入該分店課表，並提供動態 sitemap 與 llms.txt（見下方「SEO／GEO（AI 搜尋）與爬蟲」）。
 - 前端另外埋了 GA4 事件（篩選、查詢、登記／取消提醒等），事件清單見 [`GA_EVENTS.md`](GA_EVENTS.md)。
 
@@ -75,7 +75,7 @@
 | cron | 時間 | 做什麼 |
 | --- | --- | --- |
 | `*/5 * * * *` | 每 5 分鐘 | 掃描課前推播是否到期並送出 |
-| `0 19 * * *`、`0 9 * * *` | 每天 03:00、17:00 | 重抓全部分店課表（需要 Workers Paid：單次執行要發一百多個 subrequest，免費方案上限只有 50）。跑完若失敗的分店達一半以上、整輪丟例外、或全部合計寫入 0 筆課程，會發 Teams 通知（少數幾間失敗不通知；後台手動重抓不發） |
+| `0 19 * * *`、`0 9 * * *` | 每天 03:00、17:00 | 重抓全部分店課表（需要 Workers Paid：單次執行的 subrequest 數量遠超過免費方案的上限）。跑完若失敗的分店達一半以上、整輪丟例外、或全部合計寫入 0 筆課程，會發 Teams 通知（少數幾間失敗不通知；後台手動重抓不發） |
 | `0 20 1 * *` | 每月 2 號 04:00（cron 是 UTC，設定寫成 1 號 20:00） | 兩件互不相關的事：①把**當月以前**（實務上就是剛結束的上個月）的報表明細壓縮成月度彙總並刪掉明細；②另外清掉 90 天前的 `query_access_log`（這個「90 天」只針對這張存取紀錄表，跟報表明細無關） |
 | `0 21 2 * *` | 每月 3 號 05:00（設定寫成 UTC 2 號 21:00） | 比對官網 sitemap 與 `branches-seed.js`，有差異才發 Teams 通知（只通知，不會自動改資料）；`branches-excluded.js` 裡已知不收的網址不算差異 |
 
@@ -161,7 +161,7 @@ npx wrangler d1 execute worldgym-schedule --remote --command="UPDATE ads SET ena
 
 ## 📊 後台報表與操作
 
-登入後有三個報表面板與一張存取紀錄表：
+登入後有下列報表面板與一張存取紀錄表：
 
 | 面板 | 資料來源 | 內容 |
 | --- | --- | --- |
@@ -183,7 +183,7 @@ npx wrangler d1 execute worldgym-schedule --remote --command="UPDATE ads SET ena
 
 - 前端用 `script.js` 的 `setupPublicRankingStats()` 畫三張長條圖（Chart.js），區塊進入畫面才載入。分店與課程固定顯示前 10 名，老師顯示後端回傳的前 15 名；名次上限由 `worker/src/index.js` 的 `rankingHandler` 的 `limit` 決定，調整不需要資料搬移。
 - 年／月選單是自製的 `.custom-select` 元件（`enhanceCustomSelect()`），後台的篩選下拉共用同一套。
-- 排行數字在使用者送出查詢時即時 +1，不是跟爬蟲排程更新。
+- 排行數字在查詢送出時就寫入打點，不是跟爬蟲排程更新；讀取端另有 5 分鐘快取，畫面上的數字最多晚幾分鐘。
 - 因為名稱會原封不動顯示在公開頁面，`/trackSearchEvents` 只接受**真的存在**的名稱：分店必須在 `branches-seed.js`，老師與課程必須在 `meta_filter_options`；不在名單的值靜默丟掉。
 
 ## 🛡️ 防濫用與安全機制
@@ -230,7 +230,7 @@ Pages（`functions/_middleware.js`）與 Worker 都只放行台灣 IP（拿不�
 
 ## ⚡ 靜態資源快取
 
-CSS、JS、icon（`style.css`、`script.js`、`common.js`、`admin.js`、`ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js`、`vendor/`、`icons/`、`favicon.ico`）一律走 `_headers` 快取 30 天，搭配引用處的 `?v=` 版號：**檔案內容改了，就要把引用它的地方（`index.html`／`admin.html`／`403.html`／`404.html`、`manifest.json`、`sw.js`）的版號加一**，否則使用者最久一個月看到舊的。`style.css` 四個頁面要用同一個版號；`common.js` 同時被兩個頁面引用，兩邊的版號要一起改。`sw.js` 不長快取（Service Worker 要能隨時更新），`favicon.ico` 是瀏覽器自己請求的、沒辦法帶版號。
+CSS、JS、icon（`style.css`、`script.js`、`common.js`、`admin.js`、`ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js`、`voice-search.js`、`vendor/`、`icons/`、`favicon.ico`）一律走 `_headers` 快取 30 天，搭配引用處的 `?v=` 版號：**檔案內容改了，就要把引用它的地方（`index.html`／`admin.html`／`403.html`／`404.html`、`manifest.json`、`sw.js`）的版號加一**，否則使用者最久一個月看到舊的。`style.css` 四個頁面要用同一個版號；`common.js` 同時被兩個頁面引用，兩邊的版號要一起改。`sw.js` 不長快取（Service Worker 要能隨時更新），`favicon.ico` 是瀏覽器自己請求的、沒辦法帶版號。
 
 版號是人工維護的，改完 CSS／JS／icon 請跑檢查（只讀檔）：`cd worker && npm run check:versions -- --base=origin/main`，會抓「引用沒帶版號、同一個檔案各處版號不一致、檔案內容改了版號沒加」。
 
@@ -278,7 +278,7 @@ npx wrangler kv namespace create QUERY_RATE_LIMIT
 
 然後 `npm run dev`。**`npm run dev` 跑的是 `wrangler dev --remote`，D1 與 KV 直接連正式站的資料庫，不是本機模擬**——本機開發時每一次讀寫都會真的動到正式資料，測試資料會混進去。
 
-`.claude/launch.json` 也註冊了這兩個開發伺服器（`worldgym-hosting`、`worldgym-worker`），給預覽工具用，直接用 `node` 啟動，Mac 與 Windows 通用。
+`.claude/launch.json` 也註冊了這兩個開發伺服器（`worldgym-hosting`、`worldgym-worker`），給預覽工具用，直接用 `node` 啟動，不分作業系統通用。
 
 ### 3. 分店清單維護
 
@@ -307,7 +307,7 @@ cd worker
 npx wrangler d1 execute worldgym-schedule --remote --file=migrations/xxx.sql
 ```
 
-`worker/schema.sql` 是建立全新資料庫用的完整版本（大部分的表前面有 `DROP TABLE`，另有 7 張沒有，**只能對全新資料庫執行**，對既有資料庫重跑會先刪掉資料再中途報錯）；要對既有正式資料庫追加改動，請新增 `worker/migrations/` 底下的檔案。
+`worker/schema.sql` 是建立全新資料庫用的完整版本（大部分的表前面有 `DROP TABLE`，也有幾張沒有，**只能對全新資料庫執行**，對既有資料庫重跑會先刪掉資料再中途報錯）；要對既有正式資料庫追加改動，請新增 `worker/migrations/` 底下的檔案。
 
 ### 手動部署（不經 push）
 

@@ -29,7 +29,7 @@
 - 只列「近 7 天真的有團體教室固定班」的分店（跟注入條件一致，列出來的網址一定查得到內容），加首頁。查詢與過濾在 `functions/_lib/scheduleBranches.js` 的 `getBranchesWithSchedule()`（與 llms.txt 共用，排序依短代碼，`<loc>` 用 slug 網址），`lastmod` 取該分店最新的 `scrapedAt` 日期。新分店有資料自動出現、沒資料自動消失，不用手動維護。
 - 任何失敗（沒有 D1 綁定、逾時、查無資料）會 `context.next()` 退回根目錄的靜態 `sitemap.xml`，所以**靜態檔要留著當備援**，內容只是備援用，不必常更新。
 - sitemap 放進 XML 時要把 `&` 跳脫成 `&amp;`。
-- **暫時的診斷檔 `/sitemap-static.xml`**：Search Console 對 `/sitemap.xml` 顯示「無法讀取」，為了分辨是動態 Function 的問題還是 Google 那邊的問題，另放一份靜態快照（根目錄 `sitemap-static.xml`，內容是某次動態 sitemap 的輸出，不會更新），並列在 `_middleware.js` 的 `PUBLIC_CRAWLER_PATHS`（不放行的話海外抓取會被 403，就測不出東西）。**Search Console 的 `sitemap.xml` 顯示「成功」後，把這個檔與 `PUBLIC_CRAWLER_PATHS` 裡那一項刪掉，並從 Search Console 移除這份 sitemap**（那一步由使用者自己做），不要留成長期維護的第二份 sitemap。
+- **暫時的診斷檔 `/sitemap-static.xml`**：Search Console 對 `/sitemap.xml` 顯示「無法讀取」，為了分辨是動態 Function 的問題還是 Google 那邊的問題，另放一份靜態快照（根目錄 `sitemap-static.xml`，內容是某次動態 sitemap 的輸出，不會更新），並列在 `_middleware.js` 的 `PUBLIC_CRAWLER_PATHS`（不放行的話海外抓取會被 403，就測不出東西）。**Search Console 的 `sitemap.xml` 顯示「成功」後，把這個檔與 `PUBLIC_CRAWLER_PATHS` 裡那一項刪掉，並從 Search Console 移除這份 sitemap**（那一步由維護者在 Search Console 自己做），不要留成長期維護的第二份 sitemap。
 
 ## 分店網址：一律用 slug
 

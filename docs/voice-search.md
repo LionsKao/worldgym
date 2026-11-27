@@ -93,7 +93,7 @@
 
 - 支援 Permissions API 且瀏覽器支援語音時，用真正的權限狀態直接覆寫（`status.onchange` 連使用者事後去瀏覽器設定重新允許都會自動反映）。
 - **只有它還是 `"unknown"`（查不到 Permissions API，例如較舊的 Safari）時，`onerror` 收到 `not-allowed`／`service-not-allowed` 才退回去設成 `"denied"`**，因為使用者很可能只是把權限視窗按掉，真正狀態通常還是 `"prompt"`；查得到時 `onerror` 不能亂設。
-- `_headers` 的 `Permissions-Policy` 是 `microphone=(self)`，**只在首頁生效**（空白名單 `microphone=()` 會連頁面自己的 JS 都擋掉，`SpeechRecognition` 起不來、連原生權限請求都不跳）；`/admin`、`/admin.html`、`/403`、`/404` 沒有語音程式碼，用 `! Permissions-Policy` 拔掉繼承值、重設回 `microphone=()`（見 CLAUDE.md「安全標頭與 CSP」）。
+- `_headers` 的 `Permissions-Policy` 是 `microphone=(self)`，**只在首頁生效**（空白名單 `microphone=()` 會連頁面自己的 JS 都擋掉，`SpeechRecognition` 起不來、連原生權限請求都不跳）；`/admin`、`/admin.html`、`/403`、`/404` 沒有語音程式碼，用 `! Permissions-Policy` 拔掉繼承值、重設回 `microphone=()`（見 `docs/static-assets-and-csp.md`）。
 
 ## 比對引擎（`voice-search.js`）
 

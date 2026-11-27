@@ -17,6 +17,7 @@
   - 這四個值（`rainbow`、`rainbow-flow`、`cream`、`cream-flow`）不是色碼，晶片不設 inline 背景、改加 class；都是 **45° 斜紋**（`135deg` 漸層），流動的位置寫死成一個循環、水平每 90px 重複，平移 90px 無縫接回，**stops 與 cycle 是同一組顏色，改色要一起改**。
   - 選色視窗對不到色票的舊值（彩虹、已過期的紅綠斜紋）編輯時整組不勾、儲存沿用原值，改選別的顏色就回不去；`checkFavoriteRadio` 只比對看得見的色票（`isFavoriteRadioShown`），避免新增模式把新最愛偷偷存成藏起來的顏色。
 - 近黑色的最愛顏色（`#2b2b2b`）在深色模式要有外框才看得見。
+- **沒有最愛時，篩選頁最上面的「我的最愛」卡片（`#favoriteSheet`）整張隱藏**（多數人沒用過最愛，顯示一張用不到的卡只會把真正的篩選往下推）。做法：`renderFavorites()` 依有沒有最愛切換獨立 class `fav-none`（`style.css` 的 `#favoriteSheet.fav-none{display:none}`），**不碰 `hidden`**——`showFilterView` 等處會直接切 `hidden`，用 `hidden` 的話切回篩選頁時會把空卡片又翻出來；`index.html` 預設就帶 `fav-none`，載入時不會先閃一下。篩選頁沒有地方介紹最愛，入口只剩結果頁底部的愛心鈕；「長按最愛可編輯」的提示 pill 有最愛才會出現。刪掉最後一個最愛時整張卡會消失，下面內容會往上跳一下。
 
 ## 清除記憶分兩顆按鈕
 
