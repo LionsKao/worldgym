@@ -59,7 +59,7 @@ World Gym 台灣課表查詢網站。純靜態前端 + Cloudflare Worker API + D
 | 台灣 IP 限制與爬蟲例外 | `functions/_middleware.js`、`worker/src/crawlers.js` | `docs/access-control.md` |
 | 給爬蟲與 AI 看的內容（分店頁注入、動態 sitemap、llms.txt、JSON-LD） | `functions/`、`functions/_lib/` | `docs/ssr.md` |
 | 靜態資源快取與版號、安全標頭與 CSP | `_headers` | `docs/static-assets-and-csp.md` |
-| 限時彩蛋：投票日印章、聖誕、跨年煙火 | `script.js`、`style.css`、`newyear-fireworks.js`、`vendor/pure-snow.*` | `docs/easter-eggs.md`（過期整段刪） |
+| 限時彩蛋：聖誕、跨年煙火 | `script.js`、`style.css`、`newyear-fireworks.js`、`vendor/pure-snow.*` | `docs/easter-eggs.md`（過期整段刪） |
 
 ## Commands
 
@@ -162,10 +162,13 @@ worker/
 ### 前端功能地雷（細節見各 docs）
 - **我的最愛**（`docs/favorites-and-theme.md`）：只存 localStorage `wg_favorites`，**沒有 id、用陣列位置辨識**；編輯入口是長按晶片（短按是套用並查詢）；編輯與刪除只送 GA、不打 `/trackFavorite`。**最愛晶片的彩虹／奶油底色與紅綠斜紋樣式（`.fav-rainbow*`、`.fav-cream*`、`.fav-xmas-stripe`、`FAV_RAINBOW_CLASSES`、相關 CSS 變數）要永久保留**，不然已存成那些顏色的最愛會失去底色。沒有最愛時整張「我的最愛」卡用獨立 class `fav-none` 隱藏，**不碰 `hidden`**。
 - **清除記憶**分兩顆按鈕：只清 `FILTER_MEMORY_KEYS` 列的 key，或只清 `wg_favorites`；**不要 `localStorage.clear()`**（`wg_client_id`、`wg_theme` 要保留）；新增「篩選記憶」類 key 要加進 `FILTER_MEMORY_KEYS`。
-- **深色模式**：預設淺色、不跟隨系統，偏好存 `wg_theme=dark`。`--navy` 同時當底色與文字色，所以文字與邊框用 `--navy-ink`。**新增寫死的顏色（hex、rgba）要回頭看深色長怎樣；Chart.js 顏色用 `() => chartTheme().xxx`；`#loadingOverlay` 底色必須是 `var(--paper,#fff)`**。
+- **深色模式**：預設淺色、不跟隨系統，偏好存 `wg_theme=dark`。`--navy` 同時當底色與文字色，所以文字與邊框用 `--navy-ink`。**新增寫死的顏色（hex、rgba）要回頭看深色長怎樣；Chart.js 顏色用 `() => chartTheme().xxx`；`#loadingOverlay` 底色必須是 `var(--paper,#fff)`**。`<meta name="color-scheme">` 由 `theme-init.js` 的 `MutationObserver` 跟著 `data-theme` 同步（預設 `light`），改主題的地方不用各自處理 meta。
 - **結果頁底部按鈕列**（`docs/result-page-buttons.md`）：愛心 `#addFavoriteBtn`、返回、複製鈕 `#copyMenuBtn`。愛心變灰要用 `.gray-btn`＋`aria-disabled`，**不是 `disabled`**（才按得下去、顯示提示）；GA 事件 `copy_results`、`share_url` 名稱不能改；**下載圖片**用 html2canvas，不想出現在圖裡的元素加 `data-export-exclude`，不要在函式裡逐一列舉；iOS 的 `<a download>` 不會存檔、頁面上任何 `loading="lazy"` 圖片會讓 html2canvas 在 Safari 卡死，要實機 iPhone 驗證。
-- **語音搜尋**（`docs/voice-search.md`，對所有人開放、沒有開關）：篩選頁**完全沒勾選任何篩選**時查詢鈕變麥克風，比對出條件後**沒有確認畫面**，直接勾選並送出。**`#filterForm` 的文字輸入按 Enter 會觸發表單送出（沒勾篩選時等於按下麥克風）**，所以搜尋老師框在 `micEligible()` 時攔下 Enter；表單新增任何文字輸入都要照辦。iOS／iPadOS 不走 `SpeechRecognition`，改錄音（上限 7 秒）上傳 `POST /transcribeVoice`（Workers AI）；分流點是 `useRecorderVoice()`。**SpeechRecognition 三條硬規定**：①點擊到 `recognition.start()` 之間不能有 `await`／`.then()`；②已拿到結果的 session 不要手動 `abort()`／`stop()`；③收尾先 `detachRecognitionHandlers()` 再 abort。狀態機 `voiceRecognitionState` 四態，`starting` 起就鎖住會改篩選的控制項（新增這類控制項要加進 `setVoiceRecordingLock`），**每個等待都要有上限**。`/transcribeVoice`：要帶 `X-Query-Token`、大小 200 byte～256KB（不要放寬）、全站每日 2000 次、**音檔不寫 D1／KV、不進 log**、`initial_prompt` 不放任何具體分店／星期／課程。`index.html` 的 `#privacyTooltip` 有「語音會離開使用者裝置」的揭露，**改變音檔處理方式要同步改這句**。
-- **限時彩蛋**（`docs/easter-eggs.md`，**改彩蛋或過期後要刪之前先讀**）：日期用台灣時間判斷、過期自動不再出現，網址加參數（`?vote=1`、`?xmas=1`、`?snow=1`、`?newyear=1`）可在期間外預覽。**彩蛋：投票日**（2026-11-28）查詢鈕變圈選印章，**政治中立**（只用珊瑚與白、不放候選人、政黨、民調）；**彩蛋：聖誕節**（12/21～12/26）下雪（`vendor/pure-snow.*`）、查詢鈕換成樹；**彩蛋：跨年煙火**（12/31 00:00～1/1 02:00，`newyear-fireworks.js`）載入時放一輪，淺色使用者先暫時變深色（不寫 `wg_theme`），等待載入有上限 `NEWYEAR_LOAD_TIMEOUT_MS`，不能拖住載入遮罩。**過期後整段刪，唯一要留的是最愛晶片的彩虹底色與紅綠斜紋樣式。**
+- **Modal 一律是原生 `<dialog class="modal-overlay">`**：開用 `openModal(dialog)`、關用 `dialog.close()`（`common.js`），**不要用 `hidden` class**。`showModal()` 會讓 dialog 以外的一切 inert 並蓋在上面，所以 modal 外面的元素點不到（後台登入框的返回鈕因此放在 dialog 裡）。關閉時要清暫存狀態的 modal 用 `onModalCancel` 接 Esc／返回手勢；後台登入框是關卡，攔下 `cancel` 並在關閉後再開回來。
+- **舊瀏覽器備援集中在 `common.js` 最前面的相容區塊**（`toSorted`、`Promise.withResolvers`、`<dialog>`）：新用的 API 若還不是 Baseline widely available，備援加在那裡，不要散在各處。
+- **課程／老師展開區塊（`.collapsible`）有兩條路**：支援 `calc-size()`（Chrome／Edge 129+）由 CSS 直接做高度動畫；其他瀏覽器走 inline `max-height` 快照（`setSectionExpanded`）。`style.css` 的 `@supports` 條件與 `script.js` 的 `COLLAPSIBLE_USES_CSS_SIZE` 必須是同一個式子；`#courseWrap` 的 id 優先權比 `.collapsible.expanded` 高，兩條路都要另外寫 `#courseWrap.expanded`。
+- **語音搜尋**（`docs/voice-search.md`，對所有人開放、沒有開關）：篩選頁**完全沒勾選任何篩選**時查詢鈕變麥克風，比對出條件後**沒有確認畫面**，直接勾選並送出。**`#filterForm` 的文字輸入按 Enter 會觸發表單送出（沒勾篩選時等於按下麥克風）**，所以搜尋老師框在 `micEligible()` 時攔下 Enter；表單新增任何文字輸入都要照辦。**SpeechRecognition 三條硬規定**：①點擊到 `recognition.start()` 之間不能有 `await`／`.then()`；②已拿到結果的 session 不要手動 `abort()`／`stop()`；③收尾先 `detachRecognitionHandlers()` 再 abort。`starting` 起就鎖住會改篩選的控制項（新增這類控制項要加進 `setVoiceRecordingLock`），**每個等待都要有上限**。iOS／iPadOS 改錄音上傳 `POST /transcribeVoice`（音檔不寫 D1／KV、不進 log，大小與額度限制見 docs，不要放寬）；`index.html` 的 `#privacyTooltip` 有「語音會離開使用者裝置」的揭露，**改變音檔處理方式要同步改這句**。
+- **限時彩蛋**（`docs/easter-eggs.md`，**改彩蛋或過期後要刪之前先讀**）：聖誕節（12/21～12/26）、跨年煙火（12/31 00:00～1/1 02:00）。日期用台灣時間判斷、過期自動不再出現，網址加參數（`?xmas=1`、`?snow=1`、`?newyear=1`）可在期間外預覽。煙火載入有上限 `NEWYEAR_LOAD_TIMEOUT_MS`，不能拖住載入遮罩。**過期後整段刪，唯一要留的是最愛晶片的彩虹底色與紅綠斜紋樣式。**
 
 網站沒有帳號系統：「幾個人」的統計靠前端 `localStorage` 的匿名 `wg_client_id`，後端 `COUNT(DISTINCT clientId)` 估算，不對應真實身分。
 

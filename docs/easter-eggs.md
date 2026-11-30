@@ -1,4 +1,4 @@
-# 限時彩蛋（投票日、聖誕、跨年煙火）與過期清單
+# 限時彩蛋（聖誕、跨年煙火）與過期清單
 
 > CLAUDE.md 只留摘要與地雷；這份是現行完整設計與過期後的刪除清單。改彩蛋、或過期後要刪之前先讀。
 
@@ -13,14 +13,6 @@
 - **分頁標題**的 💪 換成 🎄（只留一個 emoji；分店頁標題沒有 💪，就在前面補 🎄）。靜態 HTML 的 `<title>` 不變，爬蟲看到的不受影響。
 - **標題「課表查詢」**改紅綠相間的 45° 斜紋（只有紅綠兩色、每條寬 14px，不要漸層）：`style.css` 的 `html.xmas .hero h1`。
 - **最愛的顏色多一顆限時色票「紅綠斜紋」**（`xmas-stripe`，晶片加 `.fav-xmas-stripe`，不會動、45° 糖果斜紋，顏色是 `--xmas-stripe`）：只在期間內放在選色視窗**第一格**，並把最後一格的青色 `#207f8a` 藏起來（維持 14 顆）；`index.html` 的 `.xmas-only`／`.xmas-replaced` 由 `html.xmas` 切換，沒有 JS，期間後換回青色。**已存成紅綠斜紋的最愛不受影響**：晶片樣式與 `FAV_RAINBOW_CLASSES` 永久保留，過期後只是選色視窗選不到（編輯時整組不勾、儲存沿用原值）。
-
-## 投票日（2026-11-28 縣市長選舉，只有當天）
-
-`script.js` 的 `VOTE_START_DATE`／`VOTE_END_DATE`（`2026-11-29` 不含當天）；網址加 `?vote=1` 預覽。期間內在 `<html>` 加 `vote`，**查詢鈕整顆變成「圈選印章」**：白底、珊瑚色粗圓環貼齊按鈕邊緣、一條貫穿圓心的直線加一條從圓心往左下的斜線。
-
-- 畫面全由 `style.css` 的 `html.vote #scheduleSubmitBtn` 處理，**JS 的圖示邏輯一行都沒改**：`<i>` 用 CSS 藏起來，印章畫在 `::before`（`mask` 加 `background:currentColor`，所以未選條件時自動變灰、深色模式有專門的灰；比按鈕大 2px 往外溢出再被 `overflow:hidden` 切掉，圓環才不會留白邊）。
-- 查詢中（`.busy`）不套用，轉圈圈照舊顯示在珊瑚色底。按鈕的 `aria-label`「查詢課表」不變。分頁標題與提醒橫幅沒有改。
-- **政治中立**：只用珊瑚與白，不用任何政黨色，不放候選人、政黨、民調。
 
 ## 跨年煙火（2026-12-31 00:00 ~ 2027-01-01 02:00）
 
@@ -53,7 +45,6 @@
 
 ## 過期後可以刪的清單
 
-- **投票日**：`script.js` 的 `VOTE_*`／`voteActive`，與 `style.css` 的 `html.vote` 規則；首頁 `SITE_NOTICE` 的選舉日公告過期會自動消失，也可以一併清掉。
 - **聖誕**：`startSnow`／`SNOW_COUNT_*`／`XMAS_*`／`xmasActive`、`vendor/pure-snow.*`、`html.xmas` 標題規則、`.xmas-only`／`.xmas-replaced` 與 `#favColor-xmas-stripe` 色票。
 - **跨年煙火**：`script.js` 的 `NEWYEAR_*`／`newYearActive`／`loadNewYearFireworks`／`startNewYearFireworks`（含 `init()` 裡的呼叫）、`newyear-fireworks.js`、`_headers` 的 `/newyear-fireworks.js` 規則、`common.js` 的 `taipeiNowStamp()`（沒有其他地方用）。
 - **一定要留**：最愛晶片的 `.fav-xmas-stripe` 與 `--xmas-stripe`，以及彩虹／奶油底色樣式（`.fav-rainbow*`、`.fav-cream*`、`FAV_RAINBOW_CLASSES`、相關 CSS 變數），見 [`favorites-and-theme.md`](favorites-and-theme.md)。

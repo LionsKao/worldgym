@@ -55,3 +55,5 @@
 - 跨年煙火放完用 `readStored("wg_theme") !== "dark"` 判斷「使用者有沒有自己選深色」：無痕模式（儲存空間寫入失敗）的使用者在放煙火期間手動切成深色，放完仍會被換回淺色；只發生在跨年那幾個小時。
 - `manifest.json` 的 `background_color` 寫死 `#ffffff`：選了深色模式的 PWA 使用者在 Android 啟動畫面會先看到白底；主題是使用者在網頁裡切的，靜態 manifest 無法依使用者變化。
 - 安全面的低信心觀察，都沒有實際攻擊路徑：`setOptions` 要呼叫端自己跳脫、推播通知網址的 `/\t/` 小缺口只影響攻擊者自己的通知、留言內容可夾帶 Markdown 連結進 Teams 卡片。
+- **舊瀏覽器的 `<dialog>` 備援只做到「看得到、關得掉」**（Safari 15.4 以前）：沒有 Esc、焦點鎖定與背景 inert，每個 modal 都有按鈕可以關；`toSorted`、`Promise.withResolvers` 的備援也在 `common.js` 的相容區塊。
+- **`.collapsible` 展開有兩條路是刻意的**：只有 Chrome／Edge 129+ 走 `calc-size()`，Safari／Firefox 仍是 inline `max-height` 快照。不要為了統一拿掉舊路徑，那是手機主力瀏覽器在用的。

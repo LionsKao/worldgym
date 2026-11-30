@@ -5,7 +5,7 @@
 ## 入口
 
 - 篩選頁**完全沒勾選任何篩選**時（`hasAnyFilterSelected()`，跟 `#resetFiltersBtn` 的灰色條件同一個，故意比 `isSearchValid()` 更嚴格），查詢鈕的圖示從放大鏡換成麥克風（`.coral-btn`，紅色用 `--coral` 變數，不要寫死 hex）。有勾選任何篩選、瀏覽器不支援語音（`isVoiceSupported()` 為假，例如 Firefox）或麥克風權限被拒，一律維持放大鏡。網站會還原上次勾選的條件，所以回訪的使用者多半有勾選、看到的是放大鏡，要按重置才看得到麥克風。
-- **沒有確認畫面**：比對出分店／老師／課程／星期／時段／教室後直接勾選並送出查詢。聖誕樹、投票日印章兩個彩蛋優先（`xmasActive`／`voteActive` 為真時 `micEligible()` 回 false）。
+- **沒有確認畫面**：比對出分店／老師／課程／星期／時段／教室後直接勾選並送出查詢。聖誕樹彩蛋優先（`xmasActive` 為真時 `micEligible()` 回 false）。
 - **`#filterForm` 裡的文字輸入按 Enter 會觸發表單送出，沒勾篩選時就等於按下麥克風**：搜尋老師框是裡面唯一的文字輸入，它的 `keydown` 在 `micEligible()` 時攔下 Enter、只收起鍵盤（輸入法組字中的 Enter 不攔）；已經有勾選時維持 Enter 就查詢。表單裡新增任何文字輸入都要照辦。
 - `#resetFiltersBtn`（清除所有篩選）也會呼叫 `cancelVoiceSearch()`，沒有語音在跑時呼叫也安全。
 
@@ -147,10 +147,10 @@
 
 ## 返回篩選頁時課程／老師已展開的區塊會收合（`collapseFilterSections()`）
 
-展開時寫在 `.collapsible` 上的 inline `max-height` 是當下 `scrollHeight` 的快照，返回時重排 pill 後換行位置改變、總高度可能多一列，快照過期會把最後一列切掉；收合會清掉 inline 值、回到 CSS 的 160px。
+展開區塊有兩條實作（摘要見 CLAUDE.md「前端功能地雷」）。不支援 `calc-size()` 的瀏覽器：展開時寫在 `.collapsible` 上的 inline `max-height` 是當下 `scrollHeight` 的快照，返回時重排 pill 後換行位置改變、總高度可能多一列，快照過期會把最後一列切掉；收合會清掉 inline 值、回到 CSS 的 160px。支援的瀏覽器（Chrome／Edge 129+）：`style.css` 的 `@supports` 區塊用 `calc-size()` 直接在內容高度與收合上限之間做動畫，不寫 inline 值，沒有快照過期的問題。
 
-- 展開／收合的四件事（inline `max-height`、wrap 與按鈕的 `expanded` class、`aria-expanded`）統一由 `setSectionExpanded(wrap, btn, expanding)` 設定，搜尋框輸入、點「展開」、返回時收合三處共用。
-- **搜尋框有字時例外**：維持展開（搜尋會自動展開），只清掉 inline 快照改用 `.expanded` 的 CSS 3000px，過濾後的清單遠比這短；老師展開後超過 3000px，所以不能只清 inline 值，非收合不可。分店各分區不是用這種高度展開，不受影響。
+- 展開／收合的四件事（inline `max-height`、wrap 與按鈕的 `expanded` class、`aria-expanded`）統一由 `setSectionExpanded(wrap, btn, expanding)` 設定，搜尋框輸入、點「展開」、返回時收合三處共用；支援 `calc-size()` 時不寫 inline `max-height`（`COLLAPSIBLE_USES_CSS_SIZE`，條件要跟 CSS 的 `@supports` 一致）。
+- **搜尋框有字時例外**：維持展開（搜尋會自動展開），只清掉 inline 快照改用 `.expanded` 的 CSS（舊路徑是 `max-height:3000px`，`#courseWrap` 要另外寫 `#courseWrap.expanded` 才蓋得過它自己的 240px），過濾後的清單遠比這短；老師展開後超過 3000px，所以不能只清 inline 值，非收合不可。分店各分區不是用這種高度展開，不受影響。
 
 ## 結果頁的語音原句標籤
 

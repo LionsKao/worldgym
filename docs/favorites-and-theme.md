@@ -6,7 +6,7 @@
 
 - **資料**：最愛只存在 localStorage `wg_favorites`（`{label, icon, color, state}` 陣列），**沒有 id，用陣列位置辨識**。`getFavorites()` 只收「陣列、每筆是帶 `state` 的物件」的資料，壞掉的筆數下次存檔時掉掉。
 - **入口**：長按晶片約 0.5 秒（`script.js` 的 `bindFavoriteLongPress`；桌機右鍵、鍵盤 Menu 鍵走 `contextmenu`），短按仍是套用並查詢，所以編輯不能綁在一般點擊上。
-- **編輯與新增共用 `#addFavoriteModal`**：`favEdit` 是 `null` 就是新增模式，否則是編輯模式（`{target, chip, index, newIndex, total}`）。儲存／刪除前用 `target` 的內容在最新的清單裡重新找（`findFavoriteIndex`），多個分頁同時開著時才不會改到別顆。編輯只改名稱／圖示／顏色／順序，`state`（篩選條件）不動，要改條件就刪了重建。
+- **編輯與新增共用 `#addFavoriteModal`**：`favEdit` 是 `null` 就是新增模式，否則是編輯模式（`{target, chip, index, newIndex, total}`）。儲存／刪除前用 `target` 的內容在最新的清單裡重新找（`findFavoriteIndex`），多個分頁同時開著時才不會改到別顆。編輯只改名稱／圖示／顏色／順序，`state`（篩選條件）不動，要改條件就刪了重建。 這個視窗是原生 `<dialog>`：Esc／返回手勢經 `onModalCancel` 走 `closeFavoriteModal()`，一樣會清掉 `favEdit`。
 - **刪除**：編輯視窗的垃圾桶按了就直接刪，**沒有二次確認**。資料先寫回 localStorage，被刪的晶片再跑 `.removing` 動畫（`style.css` 的 `fav-remove`，時間要跟 `script.js` 的 `FAV_REMOVE_ANIM_MS` 一致；設了「減少動態效果」就跳過），動畫結束才重畫清單。
 - **GA 與後端打點**：編輯與刪除只送 GA 事件（`edit_favorite`、`delete_favorite`），**不打 `/trackFavorite`**（後端白名單只收 `add`／`apply`，`favorite_events` 只統計建立與使用）。GA 事件不帶最愛名稱（自由文字，可能是人名）。
 - **「長按最愛可以編輯」提示 pill**（`FAV_EDIT_NOTICE`，會流動彩虹底色）是**永久的提示**：有最愛、而且還沒「看過」（localStorage `wg_fav_edit_hint_seen`）就接在所有最愛後面出現。
@@ -33,7 +33,7 @@
 
 預設淺色、**不跟隨系統設定**。通知頁最下面（`#quickLinksSheet`）有切換鈕 `#themeToggleBtn`，目前是淺色就顯示「深色模式」（月亮）、目前是深色就顯示「淺色模式」（太陽），位置在「清除記憶」前面。選了深色才在 localStorage 留下 `wg_theme=dark`，換回淺色就清掉 key；它是偏好、不是篩選記憶，清除記憶不會動它。
 
-- `theme-init.js`（`index.html` 的 `<head>` 同步載入）開頁時讀 `wg_theme`，在 `<html>` 貼 `data-theme="dark"`，趕在第一次繪製前，才不會先閃白（CSP 不允許 inline script，所以是獨立檔）。切換由 `script.js` 的 `themeToggleBtn` 處理，送 GA 事件 `toggle_theme`（帶 `theme`）。儲存空間被擋時也照樣切換。
+- `theme-init.js`（`index.html` 的 `<head>` 同步載入）開頁時讀 `wg_theme`，在 `<html>` 貼 `data-theme="dark"`，趕在第一次繪製前，才不會先閃白（CSP 不允許 inline script，所以是獨立檔）。切換由 `script.js` 的 `themeToggleBtn` 處理，送 GA 事件 `toggle_theme`（帶 `theme`）。儲存空間被擋時也照樣切換。 `<meta name="color-scheme">`（`index.html`，預設 `light`）由 `theme-init.js` 的 `MutationObserver` 跟著 `data-theme` 同步（切換按鈕與跨年煙火的暫時深色都會改 `data-theme`），讓 CSS 載入前的畫布底色、捲軸與表單元件也跟著；`style.css` 的 `html[data-theme="dark"]` 仍宣告 `color-scheme:dark`，兩邊要一致。
 - `style.css` 最後面的 `html[data-theme="dark"]` 區塊翻轉 CSS 變數、並覆寫寫死的顏色。`--navy` 同時當「底色」與「文字／邊框色」，所以另開 `--navy-ink`（淺色同 navy、深色變亮）給文字與邊框用；`--chart-tip` 是圖表提示框底色。**新增寫死的顏色（hex、rgba）時要回頭看深色長怎樣。**
 - 圖表（Chart.js）畫在 canvas、吃不到 CSS：顏色由 `common.js` 的 `chartTheme()` 讀 CSS 變數（有快取），option 用函式（scriptable）傳；切換時 `retintCharts()` 清快取並讓所有圖表重畫，不用重建。**新增圖表時顏色不要寫死 hex**，用 `() => chartTheme().xxx`。
 - `#loadingOverlay` 的 inline `<style>` 是 `var(--paper,#fff)`，不能寫回白色，否則深色載入時整頁會先白一下。

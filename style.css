@@ -30,7 +30,8 @@ html{ overflow-y:scroll; }
 body{
   margin:0; padding:32px 16px 110px; color:var(--ink);
   font-family:"Nunito", sans-serif; font-weight:600;
-  min-height:100vh; background:var(--bg);
+  min-height:100vh; min-height:100dvh; /* dvh 會隨手機網址列收合變化；100vh 留給不支援 dvh 的舊瀏覽器 */
+  background:var(--bg);
   display:flex; justify-content:center;
 }
 .page{ width:100%; max-width:900px; }
@@ -202,7 +203,15 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   transition:max-height .3s ease;
 }
 #courseWrap{ max-height:240px; }
-.collapsible.expanded{ max-height:3000px; }
+.collapsible.expanded, #courseWrap.expanded{ max-height:3000px; } /* #courseWrap 的 id 優先權比 .collapsible.expanded 高，要另外寫，搜尋展開（清掉 inline 快照）時才不會被蓋回 240px */
+/* 支援 calc-size() 的瀏覽器（Chrome／Edge 129 以上）：直接在「內容高度」與「收合上限」之間做動畫，不用 JS 量 scrollHeight 當 max-height 快照
+   （script.js 的 setSectionExpanded 用同一個 CSS.supports 判斷，支援時不寫 inline max-height）。其他瀏覽器沿用上面的 max-height 寫法。
+   展開要寫 #courseWrap.expanded：#courseWrap 的 id 優先權比 .collapsible.expanded 高，不另外寫會被蓋回 240px。 */
+@supports (height: calc-size(auto, min(size, 160px))){
+  .collapsible{ max-height:none; height:calc-size(auto, min(size, 160px)); transition:height .3s ease; }
+  #courseWrap{ max-height:none; height:calc-size(auto, min(size, 240px)); }
+  .collapsible.expanded, #courseWrap.expanded{ max-height:none; height:calc-size(auto, size); } /* max-height:none 要蓋掉上面 .collapsible.expanded 的 3000px，老師區內容比 3000px 高 */
+}
 .collapsible .fade-overlay{
   position:absolute; left:0; right:0; bottom:0; height:60px;
   background:linear-gradient(to bottom, rgba(247,245,239,0) 0%, var(--paper) 60%);
@@ -259,18 +268,6 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   background:var(--coral); color:#fff; cursor:wait; box-shadow:0 6px 16px rgba(232,96,76,0.45);
 }
 #scheduleSubmitBtn, #backBtn, #mailBackBtn, #adminBackBtn, #adminLoginBackBtn{ width:80px; height:80px; font-size:28px; }
-/* 彩蛋：投票日（script.js 的 VOTE_*，只有 2026-11-28 當天，<html> 加 vote）：查詢鈕整顆變成「圈選印章」——白底、珊瑚色粗圓環貼齊按鈕邊緣，
-   中間一條貫穿的直線加一條往左下的斜線（維基百科「圈選印章」的樣子）。印章用 mask 畫、顏色跟著 currentColor，所以未選條件時自動變灰；
-   查詢中（.busy）不套用，轉圈圈照舊顯示在珊瑚色底上。::before 比按鈕大 2px 往外溢出再被 overflow 切掉，圓環才不會留白邊。過期後整段可刪。 */
-html.vote #scheduleSubmitBtn:not(.busy){ position:relative; overflow:hidden; background:#fff; color:var(--coral); }
-html.vote #scheduleSubmitBtn:not(.busy) i{ display:none; }
-html.vote #scheduleSubmitBtn:not(.busy)::before{
-  content:""; position:absolute; inset:-2px; background:currentColor;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='black'%3E%3Ccircle cx='24' cy='24' r='22' stroke-width='3.6'/%3E%3Cline x1='24.5' y1='2' x2='24.5' y2='46' stroke-width='3.2'/%3E%3Cline x1='24.5' y1='24.5' x2='9.1' y2='39.9' stroke-width='3.2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='black'%3E%3Ccircle cx='24' cy='24' r='22' stroke-width='3.6'/%3E%3Cline x1='24.5' y1='2' x2='24.5' y2='46' stroke-width='3.2'/%3E%3Cline x1='24.5' y1='24.5' x2='9.1' y2='39.9' stroke-width='3.2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-}
-html.vote #scheduleSubmitBtn.gray-btn:not(.busy){ background:#ccc; color:#999; }
-html[data-theme="dark"].vote #scheduleSubmitBtn.gray-btn:not(.busy){ background:#3b3b47; color:#6c6c7a; }
 .pink-btn{ background:#e0629b; box-shadow:0 6px 16px rgba(224,98,155,0.45); }
 .gray-btn{ background:#ccc; color:#999; box-shadow:none; } /* 要排在 .pink-btn 後面：「已經是最愛」的愛心要蓋過粉色 */
 .reset-active{ background:#5aa9e6; box-shadow:0 6px 16px rgba(90,169,230,0.45); }
@@ -367,16 +364,24 @@ html[data-theme="dark"].vote #scheduleSubmitBtn.gray-btn:not(.busy){ background:
 .hint-tooltip.visible, .pill-warn-tooltip.visible{ opacity:1; visibility:visible; transform:translate(-50%, 0); }
 .pill-warn-tooltip.wrap{ white-space:normal; max-width:240px; text-align:center; line-height:1.4; }
 
+/* 原生 <dialog>（showModal）當 modal：整個視窗大小的容器加半透明底色，.modal-box 在中間。
+   UA 給 dialog 的內距、邊框、底色、置中與 fit-content 尺寸都要清掉；display 只在 [open] 時設，不然會蓋掉關閉狀態的 display:none。
+   淡入淡出靠 @starting-style 與 display／overlay 的 allow-discrete 轉場；不支援的瀏覽器退化成立刻顯示／隱藏，功能不受影響。 */
 .modal-overlay{
-  position:fixed; top:0; left:0; width:100%; height:100%;
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  margin:0; padding:0; border:0; color:inherit;
   background:rgba(43,43,43,0.45);
-  display:flex; align-items:center; justify-content:center; z-index:1000;
-  opacity:1; visibility:visible; pointer-events:auto;
-  transition:opacity .2s ease, visibility .2s ease;
+  align-items:center; justify-content:center; z-index:1000;
+  opacity:0;
+  transition:opacity .2s ease, display .2s allow-discrete, overlay .2s allow-discrete;
 }
-.modal-overlay.hidden{
-  display:flex; opacity:0; visibility:hidden; pointer-events:none;
-}
+.modal-overlay:not([open]){ display:none; } /* 原生 <dialog> 的 UA 預設；寫出來是給沒有 <dialog> 的舊瀏覽器（common.js 備援）用 */
+.modal-overlay[open]{ display:flex; opacity:1; }
+@starting-style{ .modal-overlay[open]{ opacity:0; } }
+/* 視窗內與半透明背景上的捲動手勢不要傳到後面的頁面。::backdrop 預設不是捲動容器，要 overflow:hidden 才吃得到 overscroll-behavior；
+   它本身不要底色（底色在 .modal-overlay 上，深色模式的 rgba 也是設在那裡）。 */
+.modal-overlay:modal{ overscroll-behavior:contain; }
+.modal-overlay::backdrop{ background:transparent; overflow:hidden; overscroll-behavior:contain; }
 .modal-box{
   position:relative; background:var(--paper); padding:24px 22px 24px; border-radius:20px;
   box-shadow:0 8px 24px rgba(0,0,0,0.2); max-width:320px; width:90%; text-align:center;

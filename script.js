@@ -58,9 +58,9 @@ if (new URLSearchParams(location.search).get("pwa") === "1"){
 // 過期自動消失。優先於廣告，公告期間不載入廣告、也不送廣告點擊統計。
 // 下次要發公告就改 text、startDate（含當天）與 endDate（「不含當天」的結束日），script.js 版號加一。
 const SITE_NOTICE = {
-  text: "11/28 選舉日：全台有氧團體課程暫停一天，詳見官網公告。",
-  startDate: "2026-11-28", // 含當天：11/28 零點起才顯示
-  endDate: "2026-11-29", // 顯示到 11/28 當天，11/29 零點起不顯示
+  text: "", // 目前沒有公告：日期留空時 siteNoticeActive() 一律為 false
+  startDate: "", // 含當天
+  endDate: "", // 不含當天
 };
 const siteNoticeActive = () => todayIso() >= SITE_NOTICE.startDate && todayIso() < SITE_NOTICE.endDate; // todayIso 來自 common.js
 const showSiteNotice = siteNoticeActive(); // 載入時定一次：頁面開著跨過結束日也不會變成「看得到公告卻被當廣告統計」
@@ -404,7 +404,7 @@ async function handleBellClick(bell){
 async function renderReminderList(){
   const grid = document.getElementById("reminderGrid");
   if (!isPWAInstalled() || Notification.permission !== "granted"){
-    grid.innerHTML = "";
+    grid.replaceChildren();
     return;
   }
   let list;
@@ -422,7 +422,7 @@ async function renderReminderList(){
   list.forEach((r) => registeredReminders.set(reminderKeyFromRecord(r), r));
   syncResultBellsToRegistered();
 
-  grid.innerHTML = "";
+  grid.replaceChildren();
   if (list.length === 0){
     grid.insertAdjacentHTML("beforeend", REMINDER_EMPTY_HTML);
     return;
@@ -630,7 +630,7 @@ function incrementClickCount(key, value) {
 }
 function sortByClickCount(items, key) {
   const counts = getClickCounts(key);
-  return [...items].sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
+  return items.toSorted((a, b) => (counts[b] || 0) - (counts[a] || 0));
 }
 // 把 container 底下的 .pill 依點擊次數由多到少重排（常用的排前面）：搬動既有節點，不重新產生 DOM。
 // 每個 pill 只讀一次它的 input 值（排序時不再重複 querySelector；老師有一千多個 pill），順序沒變就不搬。
@@ -747,9 +747,12 @@ function pillLabelText(pill){
 }
 // 課程／老師的「展開全部」區塊（.collapsible）一次設好四件事：inline max-height（展開時是當下 scrollHeight 的快照，
 // 收合時清掉回到 CSS 的 160px）、wrap 的 expanded class、按鈕的 expanded class 與 aria-expanded。
+// 支援 calc-size() 的瀏覽器（Chrome／Edge 129+）由 style.css 直接做高度動畫，不需要快照，所以不寫 inline max-height；
+// 這個判斷要跟 style.css 裡那個 @supports 的條件完全一樣。
 // 搜尋框輸入、點「展開」按鈕、返回篩選頁時的收合（collapseFilterSections）都走這一個，btn 可以是 null。
+const COLLAPSIBLE_USES_CSS_SIZE = CSS.supports("height", "calc-size(auto, min(size, 160px))");
 function setSectionExpanded(wrap, btn, expanding){
-  wrap.style.maxHeight = expanding ? wrap.scrollHeight + "px" : "";
+  wrap.style.maxHeight = expanding && !COLLAPSIBLE_USES_CSS_SIZE ? wrap.scrollHeight + "px" : "";
   wrap.classList.toggle("expanded", expanding);
   btn?.classList.toggle("expanded", expanding);
   btn?.setAttribute("aria-expanded", expanding);
@@ -844,7 +847,7 @@ function showPillWarning(anchorEl, text, iconClass){
   activeTooltipAnchor = null;
   const rect = anchorEl.getBoundingClientRect();
   pillWarnTooltip.classList.remove("wrap");
-  pillWarnTooltip.innerHTML = "";
+  pillWarnTooltip.replaceChildren();
   if (iconClass){
     const icon = document.createElement("i");
     icon.className = iconClass;
@@ -1077,7 +1080,9 @@ function expandZoneForBranchInput(input){
 // 這組篩選是不是已經在最愛裡：每組值排序後再比（同一組篩選，勾選的 DOM 順序會因老師排序而不同）。
 // 只比篩選內容，不管名稱／圖示／顏色。
 function filterStateKey(state){
-  return FILTER_GROUPS.map(name => [...(state?.[name] || [])].sort().join("\u0000")).join("|");
+  // 最愛來自 localStorage，不保證每組都是陣列（被改過的儲存空間）：Array.from 對非可迭代的值回空陣列、不丟例外
+  // （載入時就會跑，丟例外整支 script.js 會停），字串則照舊展開成字元，行為跟原本的 [...x] 一樣。
+  return FILTER_GROUPS.map(name => Array.from(state?.[name] || []).sort().join("\u0000")).join("|");
 }
 function isCurrentStateFavorite(){
   const key = filterStateKey(currentFilterState());
@@ -1256,7 +1261,7 @@ function updateFavOrderControls(){
   favMoveLaterBtn.disabled = favEdit.newIndex >= favEdit.total - 1;
 }
 function closeFavoriteModal(){
-  addFavoriteModal.classList.add("hidden");
+  addFavoriteModal.close();
   favEdit = null;
 }
 // 預填圖示／顏色：值來自 localStorage，不一定在預設選項裡（舊資料、自己用 devtools 改過的自訂圖示／顏色），
@@ -1309,7 +1314,7 @@ function syncFavNameField(){
   syncFavSubmitState();
 }
 function openFavoriteEditor(index, fav, chip){
-  if (!addFavoriteModal.classList.contains("hidden")) return; // 長按與 contextmenu 可能先後觸發，已經開著就不重複開
+  if (addFavoriteModal.open) return; // 長按與 contextmenu 可能先後觸發，已經開著就不重複開
   const favs = getFavorites();
   const resolved = findFavoriteIndex(favs, fav, index);
   if (resolved === -1){ renderFavorites(); return; } // 晶片是舊的（別的分頁改過清單）：重畫成最新的，不開視窗
@@ -1322,7 +1327,7 @@ function openFavoriteEditor(index, fav, chip){
   syncFavNameField();
   markFavEditHintSeen(); // 都會開編輯視窗了，已經知道這個功能，以後不用再提示
   removeFavEditNotice(); // FAV_EDIT_NOTICE
-  addFavoriteModal.classList.remove("hidden");
+  openModal(addFavoriteModal);
 }
 document.getElementById("addFavoriteBtn").addEventListener("click", (e) => {
   if (isCurrentStateFavorite()){
@@ -1334,7 +1339,7 @@ document.getElementById("addFavoriteBtn").addEventListener("click", (e) => {
   ensureFavoriteRadioDefaults();
   favNameInput.value = favoriteLabel(currentFilterState());
   syncFavNameField();
-  addFavoriteModal.classList.remove("hidden");
+  openModal(addFavoriteModal);
 });
 // 順序往前／往後移一格；到頭尾時按鈕是 disabled（updateFavOrderControls），點不到，不用再擋。
 function moveFavEditOrder(delta){
@@ -1402,6 +1407,7 @@ favNameClearBtn.addEventListener("click", () => {
   favNameInput.focus();
 });
 document.getElementById("favModalCloseBtn").addEventListener("click", closeFavoriteModal);
+onModalCancel(addFavoriteModal, closeFavoriteModal); // Esc／返回手勢也要清掉 favEdit
 // 長按才開得了編輯視窗、沒有可見提示，所以靠下面的彩虹提示 pill（FAV_EDIT_NOTICE）提醒。
 // 「已經知道長按可以編輯」的記號：看過提示 pill、點掉它、或真的開過編輯視窗，就不再提示。
 const FAV_EDIT_HINT_KEY = "wg_fav_edit_hint_seen";
@@ -1489,15 +1495,9 @@ function appendFavEditNotice(grid){
 }
 
 const clearMemoryModal = document.getElementById("clearMemoryModal");
-document.getElementById("clearMemoryBtn").addEventListener("click", () => {
-  clearMemoryModal.classList.remove("hidden");
-});
-document.getElementById("clearMemoryCancelBtn").addEventListener("click", () => {
-  clearMemoryModal.classList.add("hidden");
-});
-document.getElementById("clearMemoryCloseBtn").addEventListener("click", () => {
-  clearMemoryModal.classList.add("hidden");
-});
+document.getElementById("clearMemoryBtn").addEventListener("click", () => openModal(clearMemoryModal));
+document.getElementById("clearMemoryCancelBtn").addEventListener("click", () => clearMemoryModal.close());
+document.getElementById("clearMemoryCloseBtn").addEventListener("click", () => clearMemoryModal.close());
 // 「篩選記憶」＝勾選條件、常用排序（點擊次數）、分店地區展開狀態；新增這類記憶的 key 要加進來。
 // 其餘（wg_client_id、提醒分鐘、wg_theme 主題偏好、各種旗標）不清：清掉 wg_client_id 會讓同一個人在最愛統計裡變成新使用者。
 const FILTER_MEMORY_KEYS = [
@@ -1514,7 +1514,7 @@ document.getElementById("clearFiltersMemoryBtn").addEventListener("click", () =>
 document.getElementById("clearFavoritesBtn").addEventListener("click", () => {
   trackEvent("clear_memory", { memory_type: "favorites" });
   removeStored(FAVORITES_KEY);
-  clearMemoryModal.classList.add("hidden");
+  clearMemoryModal.close();
   renderFavorites();
 });
 
@@ -1600,11 +1600,11 @@ function hasAnyFilterSelected(){
   );
 }
 // 麥克風出現條件故意比 isSearchValid()（只看分店/老師）更嚴格，鍵結 resetFiltersBtn 的灰色條件；
-// 聖誕樹／投票日印章兩個彩蛋也在同一顆按鈕上置換圖示，優先權更高——
+// 聖誕樹彩蛋也在同一顆按鈕上置換圖示，優先權更高——
 // 這幾天麥克風完全不出現，彩蛋結束後自動恢復。
 function micEligible(){
   return isVoiceSupported() && voiceRecognitionState === "idle" && voiceMicPermission !== "denied"
-    && !hasAnyFilterSelected() && !xmasActive && !voteActive;
+    && !hasAnyFilterSelected() && !xmasActive;
 }
 // 查詢鈕圖示的單一決定點：聖誕期間是樹；語音辨識／比對中（"processing"）是轉圈圈；沒選任何篩選且支援語音
 // （或已經按下麥克風、等待中／收音中）是麥克風；其餘是放大鏡。查詢送出中（.busy）的轉圈圈由
@@ -2157,11 +2157,9 @@ window.submitVoiceSearch = submitVoiceSearch;
 // 頁面載入時課程/老師清單抓取失敗（伺服器或資料庫異常）跳出的提示 modal。
 const serviceErrorModal = document.getElementById("serviceErrorModal");
 function showServiceErrorModal(){
-  serviceErrorModal.classList.remove("hidden");
+  openModal(serviceErrorModal);
 }
-document.getElementById("serviceErrorOkBtn").addEventListener("click", () => {
-  serviceErrorModal.classList.add("hidden");
-});
+document.getElementById("serviceErrorOkBtn").addEventListener("click", () => serviceErrorModal.close());
 
 // 課表通知：按灰色鈴鐺彈出的 modal，選課前 30/60/90 分鐘；還沒授權通知時多一句權限說明
 // （權限被封鎖時只剩說明、不顯示選項，因為怎麼選都登記不了）。
@@ -2176,19 +2174,20 @@ function openReminderModal(bell){
   document.getElementById(`remindLead-${readRemindMinutes()}`).checked = true;
   notifyPermissionText.innerHTML = permission === "denied" ? NOTIFY_PERMISSION_TEXT_BLOCKED : NOTIFY_PERMISSION_TEXT_NORMAL;
   notifyPermissionText.classList.toggle("hidden", permission === "granted");
-  notifyPermissionModal.classList.remove("hidden");
+  openModal(notifyPermissionModal);
   if (permission !== "granted") trackEvent("notify_permission_prompt", {});
 }
 function closeNotifyPermissionModal(){
-  notifyPermissionModal.classList.add("hidden");
+  notifyPermissionModal.close();
   pendingReminderBell = null;
 }
 document.getElementById("notifyPermissionCancelBtn").addEventListener("click", closeNotifyPermissionModal);
 document.getElementById("notifyPermissionCloseBtn").addEventListener("click", closeNotifyPermissionModal);
+onModalCancel(notifyPermissionModal, closeNotifyPermissionModal); // Esc／返回手勢也要清掉 pendingReminderBell
 document.getElementById("notifyPermissionConfirmBtn").addEventListener("click", async () => {
   const bell = pendingReminderBell;
   const remindMinutes = parseInt(document.querySelector('input[name="remindLead"]:checked').value, 10);
-  notifyPermissionModal.classList.add("hidden");
+  notifyPermissionModal.close();
   pendingReminderBell = null;
   if (!bell) return;
   if (Notification.permission === "denied"){
@@ -2212,14 +2211,15 @@ const GEO_PERMISSION_TEXT_BLOCKED = "定位權限已被封鎖，<br>請至裝置
 let pendingGeoRadiusKm = null;
 
 function closeGeoPermissionModal(){
-  geoPermissionModal.classList.add("hidden");
+  geoPermissionModal.close();
   pendingGeoRadiusKm = null;
 }
 document.getElementById("geoPermissionCancelBtn").addEventListener("click", closeGeoPermissionModal);
 document.getElementById("geoPermissionCloseBtn").addEventListener("click", closeGeoPermissionModal);
+onModalCancel(geoPermissionModal, closeGeoPermissionModal); // Esc／返回手勢也要清掉 pendingGeoRadiusKm
 document.getElementById("geoPermissionConfirmBtn").addEventListener("click", () => {
   const radiusKm = pendingGeoRadiusKm;
-  geoPermissionModal.classList.add("hidden");
+  geoPermissionModal.close();
   pendingGeoRadiusKm = null;
   if (radiusKm) runGeoFilter(radiusKm);
 });
@@ -2240,7 +2240,7 @@ async function requestGeoFilter(radiusKm){
   }
   geoPermissionText.innerHTML = state === "denied" ? GEO_PERMISSION_TEXT_BLOCKED : GEO_PERMISSION_TEXT_NORMAL;
   pendingGeoRadiusKm = radiusKm;
-  geoPermissionModal.classList.remove("hidden");
+  openModal(geoPermissionModal);
 }
 
 // 定位失敗與「附近沒有分店」都要讓使用者看得到，不然會分不出是壞了還是真的沒有。
@@ -2339,7 +2339,7 @@ function renderActiveFilters(state){
   ];
   const roomLabelMap = { "團體教室": "團體", "飛輪教室": "飛輪" };
   const labelMaps = { day: WEEKDAY_LABEL, room: roomLabelMap, time: TIME_LABEL };
-  box.innerHTML = "";
+  box.replaceChildren();
   let any = false;
   if (resultVoiceTranscript){
     // 語音查詢：最前面多一顆灰底標籤顯示轉出來的原句（尾端的句號之類標點拿掉）。太長用「…」截斷，
@@ -2535,7 +2535,7 @@ const queryResultCache = new Map(); // key → { at, result }；Map 依插入順
 // key 含台灣今天的日期：跨日後「今天起 7 天」的視窗會變，不能沿用前一天的結果。
 // 陣列欄位排序後再比對：查詢條件是集合，勾選順序不同不該算不同條件。
 function queryCacheKey(queryState){
-  const normalized = Object.fromEntries(Object.keys(queryState).sort().map((k) => [k, Array.isArray(queryState[k]) ? [...queryState[k]].sort() : queryState[k]]));
+  const normalized = Object.fromEntries(Object.keys(queryState).sort().map((k) => [k, Array.isArray(queryState[k]) ? queryState[k].toSorted() : queryState[k]]));
   return JSON.stringify([todayIso(), normalized]);
 }
 async function runScheduleQueryCached(queryState){
@@ -2557,8 +2557,7 @@ let TEACHER_NAMES = [];
 // voice-search.js 的課程/老師詞彙要等 /filterOptions 落地（成功或失敗都算，見 init() 的 finally）才能讀，
 // 這個 promise 讓它知道何時可以安全讀取 courseGrid／teacherGrid，最壞情況 6 秒內一定會 resolve
 // （見 QUERY_GIVE_UP_AFTER_MS）。
-let resolveFilterOptionsSettled;
-const filterOptionsSettledPromise = new Promise((resolve) => { resolveFilterOptionsSettled = resolve; });
+const { promise: filterOptionsSettledPromise, resolve: resolveFilterOptionsSettled } = Promise.withResolvers(); // 舊瀏覽器的備援在 common.js
 function renderTeacherGrid(){
   const checked = new Set(checkedValues("teacher"));
   renderGrid("teacherGrid", "teacher", sortByClickCount(TEACHER_NAMES, "wg_teacher_clicks").map(n => ({ value: n, label: n, checked: checked.has(n) })));
@@ -2606,7 +2605,7 @@ function renderScheduleResults(rows, onlyTeacher){
     area.innerHTML = '<div class="empty-hint">沒有符合條件的課程，換個篩選條件試試看。</div>';
     return;
   }
-  area.innerHTML = "";
+  area.replaceChildren();
   const pwaInstalled = isPWAInstalled();
   rows.forEach(row => {
     const { c } = row;
@@ -2845,11 +2844,9 @@ async function runSearchAndShowResults(state){
 // 同一個篩選條件連續手動查詢滿 5 次就跳 modal 提醒 30 分鐘去重規則，避免使用者一直查/返回白耗 D1 讀取量。
 const repeatQueryModal = document.getElementById("repeatQueryModal");
 function showRepeatQueryModal(){
-  repeatQueryModal.classList.remove("hidden");
+  openModal(repeatQueryModal);
 }
-document.getElementById("repeatQueryOkBtn").addEventListener("click", () => {
-  repeatQueryModal.classList.add("hidden");
-});
+document.getElementById("repeatQueryOkBtn").addEventListener("click", () => repeatQueryModal.close());
 const REPEAT_QUERY_MODAL_THRESHOLD = 5;
 let lastManualQueryKey = null;
 let sameFilterQueryStreak = 0;
@@ -3012,10 +3009,11 @@ const downloadImagePreviewModal = document.getElementById("downloadImagePreviewM
 const downloadImagePreviewImg = document.getElementById("downloadImagePreviewImg");
 let downloadImagePreviewUrl = null; // 預覽視窗目前顯示的 blob URL，關閉時才 revoke（使用者長按儲存可能要花一點時間，不能跟一般下載一樣 1 秒後就收回）
 function closeDownloadImagePreview(){
-  downloadImagePreviewModal.classList.add("hidden");
+  downloadImagePreviewModal.close();
   if (downloadImagePreviewUrl){ URL.revokeObjectURL(downloadImagePreviewUrl); downloadImagePreviewUrl = null; }
 }
 document.getElementById("downloadImagePreviewCloseBtn").addEventListener("click", closeDownloadImagePreview);
+onModalCancel(downloadImagePreviewModal, closeDownloadImagePreview); // Esc／返回手勢也要 revoke blob URL
 // 下載圖片每個階段都加逾時：任何一步卡住（iPhone 上曾經一直轉）就丟出帶階段名稱的錯誤，不會永遠轉圈圈；
 // 階段名稱會顯示在失敗提示裡，使用者回報時才知道是卡在哪一步。
 function withTimeout(promise, ms, stage){
@@ -3078,7 +3076,7 @@ downloadImageBtn.addEventListener("click", async () => {
         if (isIOS()){
           downloadImagePreviewUrl = url;
           downloadImagePreviewImg.src = url;
-          downloadImagePreviewModal.classList.remove("hidden");
+          openModal(downloadImagePreviewModal);
         } else {
           const link = document.createElement("a");
           link.href = url;
@@ -3102,15 +3100,6 @@ downloadImageBtn.addEventListener("click", async () => {
     setCopyMenuOpen(false);
   }
 });
-
-// 彩蛋：投票日（縣市長選舉 2026-11-28，週六）：只有 11/28 當天，查詢鈕整顆變成「圈選印章」（白底、珊瑚色粗圓環加直線與斜線），
-// 11/29 零點起自動換回放大鏡。<html> 加 vote，畫面全由 style.css 的 html.vote 處理（用 CSS 畫，查詢中的轉圈圈與未選條件的灰色狀態照舊，不用改 JS 的圖示邏輯）。
-// 結束日是「不含當天」；網址加 ?vote=1 可以在期間外預覽（本機測試用）。過期之後這段與 style.css 的 html.vote 規則可以整段刪。
-const VOTE_START_DATE = "2026-11-28";
-const VOTE_END_DATE = "2026-11-29";
-const voteActive = new URLSearchParams(location.search).get("vote") === "1"
-  || (todayIso() >= VOTE_START_DATE && todayIso() < VOTE_END_DATE);
-if (voteActive) document.documentElement.classList.add("vote");
 
 // 彩蛋：聖誕節（下雪與其他聖誕彩蛋共用同一段日期 XMAS_*）：
 //   【下雪】vendor/pure-snow.js／.css（改過的 pure-snow，見檔頭說明），只在期間內才動態載入，平常不下載；

@@ -1,4 +1,4 @@
-// 前台（script.js）與後台（admin.js）共用的前端工具：API 網域、HTML 跳脫、自製下拉選單、下拉重新整理、
+// 前台（script.js）與後台（admin.js）共用的前端工具：API 網域、HTML 跳脫、modal 開關、自製下拉選單、下拉重新整理、
 // 日期與月份計算、折線圖。沒有 build step，所以是普通的全域函式與常數，兩個頁面都要在自己的 script 之前載入
 // （見 index.html、admin.html 的 <script> 順序；頂層 const 在傳統 script 之間共用全域，所以 script.js、admin.js
 // 不能再宣告同名的）。改了這個檔案要同步更新兩個 html 裡 common.js 的 ?v= 版號。
@@ -35,6 +35,44 @@ async function fetchJson(url, options){
 // 是不是以「加到主畫面」的獨立模式（PWA）開啟：iOS 看 navigator.standalone，其他瀏覽器看 display-mode。
 function isStandaloneDisplay(){
   return window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+}
+
+// 舊瀏覽器備援，全部放在這一塊（新瀏覽器完全不會進來）：Safari 16／Chrome 110 以前沒有 toSorted、
+// Safari 17.4／Chrome 119 以前沒有 Promise.withResolvers、Safari 15.4 以前的 <dialog> 沒有 showModal／close／open。
+// dialog 的備援只做到「看得到、關得掉」：用 [open] 屬性切換顯示，沒有 Esc、焦點鎖定與背景 inert，每個 modal 都有按鈕可以關。
+if (!Array.prototype.toSorted){
+  Object.defineProperty(Array.prototype, "toSorted", {
+    value(compareFn){ return [...this].sort(compareFn); }, writable: true, configurable: true,
+  });
+}
+if (!Promise.withResolvers){
+  Promise.withResolvers = function(){
+    let resolve, reject;
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+    return { promise, resolve, reject };
+  };
+}
+if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal){
+  document.querySelectorAll("dialog").forEach((dialog) => {
+    Object.defineProperty(dialog, "open", { get(){ return this.hasAttribute("open"); } });
+    dialog.showModal = function(){ this.setAttribute("open", ""); };
+    dialog.close = function(){
+      if (!this.hasAttribute("open")) return;
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+  });
+}
+
+// 把 <dialog> 當 modal 開：showModal() 讓背景 inert、焦點鎖在視窗內、Esc／Android 返回手勢可以關閉，關閉後焦點回到原本的按鈕。
+// 已經開著再呼叫 showModal() 會丟 InvalidStateError，所以先擋掉；關閉直接呼叫 dialog.close()（沒開著時什麼都不做）。
+function openModal(dialog){
+  if (!dialog.open) dialog.showModal();
+}
+// Esc／返回手勢會直接關掉 <dialog>，不會經過各 modal 自己的關閉函式；關閉時要清暫存狀態的 modal 用這個，
+// 把 cancel 事件轉給它自己的關閉函式（由它呼叫 close()），狀態才不會漏清。
+function onModalCancel(dialog, closeFn){
+  dialog.addEventListener("cancel", (e) => { e.preventDefault(); closeFn(); });
 }
 
 // 自製下拉選單：外觀跟 .section-search 一致，但不用原生 <select>（原生下拉的箭頭位置/樣式沒辦法客製）。

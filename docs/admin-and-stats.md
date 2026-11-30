@@ -40,7 +40,7 @@
 - **登出會在伺服器端作廢 session**：「返回並登出」先打 `POST /adminLogout`（要帶有效 session），Worker 在 KV 記下 `admin-session-revoked-before`＝當下時間（TTL 7 天＋1 小時，過了舊 token 本來就全過期），之後**簽發時間不晚於這個時間的 session 一律拒絕**（簽發時間用 `exp − ADMIN_SESSION_TTL_MS` 推回來，token 格式沒變）。
   - **作廢的是「現在以前簽發的全部」、不只送來登出的那張**：每次開後台都會換發新 token、舊的不會失效，只作廢一張擋不住「早先被複製走的那張」；代價是在任何一台裝置登出，其他裝置也要重新輸入密碼。
   - 有效 token 每個請求多讀一次 KV（亂送的 token 不會碰到 KV）；KV 全球傳播最久約一分鐘。前端 `logoutAndLeave()` 最多等 3 秒，通知失敗（斷線、逾時）也照常清本機 token 並離開，代價是伺服器端 session 撐到自己過期（最久 7 天）。要立刻作廢全部（例如懷疑密碼外洩）是更換 `MANUAL_SCRAPE_TOKEN` 與 `ADMIN_SESSION_SECRET`。
-- **登入框顯示時機**：`admin.html` 的登入框（`#adminLoginOverlay`）與登入頁的返回鈕在 HTML 裡預設 `hidden`，只有 `admin.js` 的 `initAuth()` 判斷需要登入才顯示——已登入的人開後台要等 `/verifyAdminToken` 回應，預設顯示的話會先閃一下登入框再消失。
+- **登入框顯示時機**：`admin.html` 的登入框（`#adminLoginOverlay`）是原生 `<dialog>`，預設關閉；登入頁的返回鈕在 HTML 裡預設 `hidden`，而且**放在 dialog 裡**（`showModal()` 會讓 dialog 以外的東西 inert 並蓋在上面，放外面就點不到）。只有 `admin.js` 的 `initAuth()` 判斷需要登入才開——已登入的人開後台要等 `/verifyAdminToken` 回應，預設開著的話會先閃一下登入框再消失。
   - 驗證超過 `LOGIN_REVEAL_AFTER_MS`（3 秒）還沒回應，就先亮出登入框（不然網路慢時是一片空白、無法登入），之後驗證成功仍會自動換成後台。
-  - `showLoginOverlay()` 要先關掉轉場再 `focus()`（從 hidden 轉出來的起點仍算 hidden，直接 focus 會失敗）；已經顯示時再呼叫是 no-op（不會清掉使用者打到一半的密碼）；`adminEntered` 讓遲到的驗證結果不會蓋掉等待期間手動登入的人。
+  - `showLoginOverlay()` 用 `openModal()` 開，已經開著時是 no-op（不會清掉使用者打到一半的密碼）；`adminEntered` 讓遲到的驗證結果不會蓋掉等待期間手動登入的人。登入框是進後台的關卡：攔下 `cancel`（Esc）不讓它關；連按 Esc 在部分瀏覽器仍會關，所以 `close` 事件裡若後台還沒顯示就再開回來（`showAdminPage()` 先顯示後台再 `close()`，不會誤開）。
 - **只有 `/verifyAdminToken` 明確回 401／403（`verifyToken()` 的 `{ invalid: true }`）才清掉 `localStorage` 的 session**；423 被鎖定、網路錯誤、逾時、5xx 都保留它（session 可能還有效，鎖定解除或網路恢復後重開就能自動登入），不要改成「任何失敗都清掉」。登入失敗的訊息也要分開：只有 401／403 顯示「密碼錯誤」，其他顯示「伺服器暫時無法驗證，請稍後再試」。

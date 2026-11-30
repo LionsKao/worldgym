@@ -4,7 +4,7 @@
 
 ## 現在的狀態
 
-- 沒有進行中的程式變更。
+- 前端 modal 全部改成原生 `<dialog>`、課程／老師展開區塊加了 `calc-size()` 路徑、舊瀏覽器備援集中在 `common.js`：本機（Chrome）驗證過，實機與舊瀏覽器沒驗證（見下）。
 
 ## 等外部結果
 
@@ -12,12 +12,13 @@
 
 ## 近期到期的限時項目（細節與刪除清單在 `docs/easter-eggs.md`）
 
-- 2026-11-28：投票日彩蛋（查詢鈕變圈選印章）與首頁 `SITE_NOTICE` 的選舉日公告；公告過期自動消失，彩蛋過期後可刪。
 - 2026-12-21 ~ 12-26：聖誕彩蛋。2026-12-31 00:00 ~ 2027-01-01 02:00：跨年煙火。過期後依 `docs/easter-eggs.md` 的清單刪（最愛晶片的彩虹與紅綠斜紋樣式要留）。
 
 ## 還沒驗證的項目
 
-- iPhone 的下載圖片預覽視窗與長按儲存。
+- iPhone 實機：原生 `<dialog>` 的 modal（下載圖片預覽與長按儲存、定位與通知權限視窗、最愛編輯）、`<meta name="color-scheme">` 在 PWA 的表現。
+- Chrome 上 `.collapsible` 的 `calc-size()` 展開動畫的實際流暢度（本機測試時分頁在背景，動畫沒有跑，只驗證了起訖高度）。
+- Safari 15.4 以前與 Chrome 110 以前的備援（`common.js` 相容區塊），只用模擬測過。
 - 舊 iPhone／舊 Android 上的 `load-guard.js`。
 - 真的 iPhone PWA 上點通知（`sw.js` 的 `navigate()` 行為）。
 - iOS 對 `https:` 網址 `VAPID_SUBJECT` 的推播：若有人回報 iOS 收不到提醒，先看這裡。

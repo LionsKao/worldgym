@@ -27,7 +27,7 @@
 <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous">
 <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous"></noscript>
 <script src="css-async.js?v=1"></script>
-<link rel="stylesheet" href="style.css?v=150">
+<link rel="stylesheet" href="style.css?v=151">
 <style>
   .admin-link-row{ display:flex; gap:6px; flex-wrap:wrap; margin-top:14px; }
   .admin-link-btn{
@@ -109,19 +109,19 @@
 
 <div id="ptrIndicator" class="ptr-indicator"><i class="fa-solid fa-arrow-rotate-right"></i></div>
 
-<div id="adminLoginOverlay" class="modal-overlay hidden">
+<dialog id="adminLoginOverlay" class="modal-overlay" aria-label="後台登入">
   <div class="modal-box login-box">
     <p class="modal-text">君たちがここへ来るのは… <br>まだ早すぎるよ <i class="fa-solid fa-heart"></i></p>
     <span class="tooltip-wrap" id="adminLoginBtnWrap">
       <span class="hint-tooltip" id="adminLoginError">密碼錯誤</span>
-      <input type="password" id="adminPasswordInput" class="login-input" placeholder="通關密碼" autocomplete="current-password">
+      <input type="password" id="adminPasswordInput" class="login-input" placeholder="通關密碼" autocomplete="current-password" autofocus>
     </span>
   </div>
-</div>
-
-<div class="submit-btn-wrap hidden" id="adminLoginBackBtnWrap">
-  <a class="submit-btn" id="adminLoginBackBtn" href="index.html" aria-label="返回課表查詢"><i class="fa-solid fa-arrow-left"></i></a>
-</div>
+  <!-- 返回連結要放在 dialog 裡：showModal() 會讓 dialog 以外的東西 inert 並蓋在上面，放外面就點不到 -->
+  <div class="submit-btn-wrap hidden" id="adminLoginBackBtnWrap">
+    <a class="submit-btn" id="adminLoginBackBtn" href="index.html" aria-label="返回課表查詢"><i class="fa-solid fa-arrow-left"></i></a>
+  </div>
+</dialog>
 
 <div class="page hidden" id="adminPage">
   <div class="hero">
@@ -254,7 +254,7 @@
   </span>
 </div>
 
-<div id="rescrapeModal" class="modal-overlay hidden">
+<dialog id="rescrapeModal" class="modal-overlay" aria-label="重抓課表">
   <div class="modal-box">
     <button type="button" class="modal-close-btn" id="rescrapeCloseBtn" aria-label="取消"><i class="fa-solid fa-xmark"></i></button>
     <p class="modal-text">確定要重抓全部分店的課表嗎？</p>
@@ -263,10 +263,10 @@
       <button type="button" class="modal-btn modal-btn-confirm" id="rescrapeConfirmBtn">確定</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <script src="vendor/chart.umd.min.js?v=1"></script>
-<script src="common.js?v=10"></script>
-<script src="admin.js?v=49"></script>
+<script src="common.js?v=11"></script>
+<script src="admin.js?v=50"></script>
 </body>
 </html>

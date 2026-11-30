@@ -217,8 +217,7 @@ async function cleanupStaleBranches(db) {
 // 依出現次數由多到少排序（次數相同時依字母排序求穩定順序）。
 function sortByCountDesc(rows, key) {
   return rows
-    .slice()
-    .sort((a, b) => b.cnt - a.cnt || a[key].localeCompare(b[key], "zh-Hant"))
+    .toSorted((a, b) => b.cnt - a.cnt || a[key].localeCompare(b[key], "zh-Hant"))
     .map((r) => r[key]);
 }
 
