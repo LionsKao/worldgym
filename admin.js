@@ -529,15 +529,15 @@ function renderAccessLogTable(ips){
   const rows = ips.map((row) => {
     const isRegular = typeof row.intervalCV === "number" && row.intervalCV < REGULAR_CV_THRESHOLD;
     const rowClasses = [
-      row.rateLimitedCount > 0 ? "access-log-row-flagged" : "",
+      Number(row.rateLimitedCount) > 0 ? "access-log-row-flagged" : "",
       isRegular ? "access-log-row-regular" : "",
     ].filter(Boolean).join(" ");
     return `
     <tr class="${rowClasses}">
       <td>${escapeHtml(row.ip)}</td>
       <td class="access-log-ua" title="${escapeHtml(row.userAgent || "")}">${escapeHtml(row.userAgent || "(無)")}</td>
-      <td>${row.count}</td>
-      <td>${row.rateLimitedCount}</td>
+      <td>${Number(row.count) || 0}</td>
+      <td>${Number(row.rateLimitedCount) || 0}</td>
       <td title="間隔變異係數，越接近 0 代表請求間隔越規律；樣本數 < 10 不計算">${formatIntervalCV(row.intervalCV)}</td>
       <td>${escapeHtml(row.lastSeen || "")}</td>
     </tr>

@@ -2424,7 +2424,7 @@ function appendStaleNoticeTag(box, oldestScrapedAt){
   const [hh, min] = timePart.split(":");
   const tag = document.createElement("span");
   tag.className = "active-filter-tag";
-  tag.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i>資料更新 ${mm}/${dd} ${hh}:${min}`;
+  tag.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i>${escapeHtml(`資料更新 ${mm}/${dd} ${hh}:${min}`)}`;
   box.appendChild(tag);
 }
 
@@ -3126,7 +3126,7 @@ function startSnow(){
   if (!snowActive || prefersReducedMotion()) return;
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = "vendor/pure-snow.css?v=1";
+  link.href = "vendor/pure-snow.css?v=2";
   document.head.appendChild(link);
   const snow = document.createElement("div");
   snow.id = "snow";
@@ -3134,7 +3134,7 @@ function startSnow(){
   snow.dataset.count = String(window.innerWidth < 600 ? SNOW_COUNT_MOBILE : SNOW_COUNT_DESKTOP);
   document.body.appendChild(snow);
   const script = document.createElement("script");
-  script.src = "vendor/pure-snow.js?v=1";
+  script.src = "vendor/pure-snow.js?v=2";
   script.onload = () => window.createSnow();
   document.head.appendChild(script);
 }
@@ -3372,7 +3372,7 @@ function setupPublicRankingStats({ wrapId, yearSelectId, monthSelectId, endpoint
       if (seq !== loadSeq) return;
       const years = Array.isArray(data.years) && data.years.length ? data.years : [nowYear];
       if (!yearSelect.value){
-        const yearOptions = years.map((y) => ({ value: y, html: `${y} 年` }));
+        const yearOptions = years.map((y) => ({ value: y, html: escapeHtml(`${y} 年`) }));
         const selectedYear = years.includes(year) ? year : years[0];
         yearSelect.setOptions(yearOptions, selectedYear);
         populateMonthOptions(month);

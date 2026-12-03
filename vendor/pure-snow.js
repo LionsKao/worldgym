@@ -1,4 +1,4 @@
-// 下雪特效：來自 jptip approval2 專案的 pure-snow.js，本站改過幾處：
+// 下雪特效：改自開源的 pure-snow.js，本站改過幾處：
 //   1. 不在 window.onload 自動執行：由 script.js 的 startSnow() 在活動期間才載入，載入完呼叫 window.createSnow()。
 //   2. 拿掉 resize 重建：雪花位置與速度都用 vw／vh，視窗大小改變會自己跟著縮放，不需要重建（手機網址列伸縮
 //      會一直觸發 resize，每次重建都會讓 200 條 CSS 動畫整個重來）。

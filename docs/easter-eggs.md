@@ -8,7 +8,7 @@
 
 全部彩蛋 **2026-12-21 ~ 12-26**（`script.js` 的 `XMAS_START_DATE`／`XMAS_END_DATE`，結束日 `2026-12-27` 不含當天）。下雪沒有自己的日期常數，`snowActive` 直接跟著 `xmasActive`。網址加 `?xmas=1` 預覽全部（含下雪），`?snow=1` 只預覽下雪。期間內載入時在 `<html>` 加 `xmas`（載入遮罩還蓋著，看不到換樣子的瞬間）。下面五項都跟隨同一段日期：
 
-- **下雪**：`startSnow()` 在 `init()` 收掉載入遮罩後啟動，**只在期間內才動態載入** `vendor/pure-snow.js`／`vendor/pure-snow.css`（改自 jptip 專案的 pure-snow，改了什麼寫在兩個檔案的檔頭註解：不自動執行、不監聽 resize、雪花不要太淡太小、淺色主題用淡藍色雪花〔白色在米白底看不見〕、不用 drop-shadow 濾鏡）。數量用 `#snow` 的 `data-count` 控制：桌機 `SNOW_COUNT_DESKTOP`（60）、手機 `SNOW_COUNT_MOBILE`（30），實際雪花片數是 count − 1；開了「減少動態效果」就不下；`#snow` 點擊穿透、z-index 900。檔案放在 `vendor/`，沿用 `/vendor/*` 的 30 天快取，所以**改了內容要把 `script.js` 裡的 `?v=` 加一**（`check:versions` 已涵蓋 `link.href`）。
+- **下雪**：`startSnow()` 在 `init()` 收掉載入遮罩後啟動，**只在期間內才動態載入** `vendor/pure-snow.js`／`vendor/pure-snow.css`（改自開源的 pure-snow，改了什麼寫在兩個檔案的檔頭註解：不自動執行、不監聽 resize、雪花不要太淡太小、淺色主題用淡藍色雪花〔白色在米白底看不見〕、不用 drop-shadow 濾鏡）。數量用 `#snow` 的 `data-count` 控制：桌機 `SNOW_COUNT_DESKTOP`（60）、手機 `SNOW_COUNT_MOBILE`（30），實際雪花片數是 count − 1；開了「減少動態效果」就不下；`#snow` 點擊穿透、z-index 900。檔案放在 `vendor/`，沿用 `/vendor/*` 的 30 天快取，所以**改了內容要把 `script.js` 裡的 `?v=` 加一**（`check:versions` 已涵蓋 `link.href`）。
 - **查詢鈕**（`#scheduleSubmitBtn`）的放大鏡換成樹（`fa-tree`）：圖示 class 集中在 `computeSubmitIconClass()` 這個單一決定點（聖誕期間優先回傳樹），查詢中的轉圈圈結束後也回到它，不要直接寫死放大鏡或在別處另開一條判斷。
 - **分頁標題**的 💪 換成 🎄（只留一個 emoji；分店頁標題沒有 💪，就在前面補 🎄）。靜態 HTML 的 `<title>` 不變，爬蟲看到的不受影響。
 - **標題「課表查詢」**改紅綠相間的 45° 斜紋（只有紅綠兩色、每條寬 14px，不要漸層）：`style.css` 的 `html.xmas .hero h1`。

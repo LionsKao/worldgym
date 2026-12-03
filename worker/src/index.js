@@ -35,7 +35,7 @@ function corsHeaders(origin) {
 function jsonText(text, status, origin) {
   return new Response(text, {
     status,
-    headers: { "Content-Type": "application/json", ...corsHeaders(origin) },
+    headers: { "Content-Type": "application/json", "X-Content-Type-Options": "nosniff", ...corsHeaders(origin) },
   });
 }
 function json(data, status, origin) {
@@ -531,7 +531,7 @@ function handleScrapeManual({ env, ctx, origin }) {
 
   return new Response(readable, {
     status: 200,
-    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", ...corsHeaders(origin) },
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "X-Content-Type-Options": "nosniff", ...corsHeaders(origin) },
   });
 }
 

@@ -12,6 +12,10 @@ const PUSH_TIMEOUT_MS = 10000;
 // 送完的提醒每累積這麼多筆就先刪一次，不等整輪送完才一次刪：執行到一半被平台砍掉（時間、CPU 上限）時，
 // 已經送出的提醒才不會留在資料庫，被下一個 5 分鐘再送一次。
 const DELETE_CHUNK_SIZE = 20;
+// 單次 cron 最多處理幾筆：Workers 單次執行的 subrequest 上限是 1000（每筆推播一個 fetch，再加上分批刪除與查詢），
+// 留餘裕所以取 800。超過的不丟掉，留在資料庫，下一個 5 分鐘從最早到期的接著送（課還沒開始就來得及）。
+// 沒有這個上限的話，有人灌一大堆假提醒時，超過上限的（含真的）會在執行被平台中斷後全部消失、沒送出。
+const MAX_DISPATCH_PER_RUN = 800;
 
 const WEEKDAY_LABEL = { 1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "日" };
 
@@ -142,7 +146,10 @@ function formatHHmm(startTime) {
 async function dispatchDueReminders(db, env) {
   const windowEnd = taiwanIso(DISPATCH_WINDOW_MINUTES * 60 * 1000);
 
-  const { results } = await db.prepare("SELECT * FROM reminders WHERE sent = 0 AND remindAt <= ?").bind(windowEnd).all();
+  const { results } = await db
+    .prepare("SELECT * FROM reminders WHERE sent = 0 AND remindAt <= ? ORDER BY remindAt LIMIT ?")
+    .bind(windowEnd, MAX_DISPATCH_PER_RUN)
+    .all();
   if (results.length === 0) return { dispatched: 0 };
 
   const vapid = { subject: env.VAPID_SUBJECT, publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY };

@@ -1,4 +1,4 @@
-/* 下雪特效（來自 jptip approval2 的 pure-snow.css，本站改過）：
+/* 下雪特效（改自開源的 pure-snow.css，本站改過）：
    - #snow 加 pointer-events:none 與 z-index:900（蓋過內容與底部按鈕列、在彈窗 1000 之下），點擊穿透。
    - 淺色主題的底是米白色，純白雪花看不見，所以淺色用淡藍、深色主題才用白色。
    - 拿掉每片雪花的 filter:drop-shadow：幾十片同時動，濾鏡很吃效能；改用 box-shadow。
