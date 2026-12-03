@@ -1,7 +1,15 @@
 :root{
-  --ink:#2b2b2b; --paper:#fff; --sub:#7a7a7a; --line:#ececec;
+  --ink:#2b2b2b; --paper:#fff; --sub:#6b6b6b; --line:#ececec;
   --navy:#3a3a4a; --teal:#3fae8f; --cream:#f5e6a8; --orange:#f0a04b; --coral:#e8604c; --purple:#6c5fc7;
+  /* 篩選區塊各組的強調色（HTML 的 --accent 與 CSS 都引用這裡，不要再寫死色碼）。
+     -on 是「選中膠囊」的底色：白字在原色上對比只有約 2.1～2.8:1，這組是同色相稍微加深（約 3.5:1）；
+     只用在選中的膠囊，hover 的文字與邊框、標籤圓圈仍用原色。--violet 本來就有約 4.2:1，所以 -on 同原色。 */
+  --pink:#e0629b; --blue:#4a90d9; --violet:#8a6fb3; --gold:#c9922e; --amber:#d99a1b;
+  --teal-on:#34987e; --pink-on:#db5a93; --blue-on:#468bd5; --orange-on:#c57619; --violet-on:#8a6fb3; --gold-on:#b27d1e;
   --bg:#f7f5ef;
+  /* Nunito 沒有中文字，中文交給瀏覽器的 sans-serif（不要加明確的中文字型，字重會比正式站輕）。
+     script.js、admin.js 的 Chart.js 字型是同一串（寫死在 JS 裡，改這裡要一起改）。 */
+  --font-ui:"Nunito",sans-serif;
   /* 彩虹最愛的顏色，兩份同一組色：--rainbow-stops 是不會動的（整條漸層拉滿整個晶片／色票）；
      --rainbow-cycle 是流動的，位置寫死成一個循環 63.64px（沿 135° 漸層方向），水平看每 90px（63.64×√2）重複一次，
      所以平移 90px 剛好接回原樣、可以無縫循環。改顏色兩份要一起改。 */
@@ -29,7 +37,7 @@ html{ overflow-y:scroll; }
 @keyframes ptr-spin{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
 body{
   margin:0; padding:32px 16px 110px; color:var(--ink);
-  font-family:"Nunito", sans-serif; font-weight:600;
+  font-family:var(--font-ui); font-weight:600;
   min-height:100vh; min-height:100dvh; /* dvh 會隨手機網址列收合變化；100vh 留給不支援 dvh 的舊瀏覽器 */
   background:var(--bg);
   display:flex; justify-content:center;
@@ -38,7 +46,7 @@ body{
 
 .hero{ display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:8px; }
 .hero h1{
-  font-family:"Nunito", sans-serif; font-weight:900; font-size:34px; margin:0; letter-spacing:0.5px;
+  font-family:var(--font-ui); font-weight:900; font-size:34px; margin:0; letter-spacing:0.5px;
 }
 .hero h1 .c1{ color:var(--coral); }
 .hero h1 .c2{ color:var(--navy-ink); }
@@ -90,12 +98,29 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   font-family:inherit; font-weight:600;
 }
 .section-search:focus{ outline:none; border-color:var(--accent); }
-.search-wrap{ position:relative; margin-bottom:10px; }
-.search-wrap .section-search{ padding-left:40px; padding-right:36px; margin-bottom:0; }
-.search-wrap .search-icons{
-  position:absolute; left:16px; top:0; bottom:0;
+/* 老師搜尋：放大鏡在老師圖示右邊，點了才橫向展開成搜尋框（同一行，不多佔高度）。收合是跟老師圖示（.section-tag）同大小的膠囊（48×31）、只看得到放大鏡；
+   展開時 flex-grow 0→1 長滿這一行剩下的寬度。高度固定 31px，跟老師圖示同高，不隨字級變（iOS 的 16px 只影響字大小）。
+   收合時輸入框與清除鈕用 visibility:hidden，鍵盤跟讀屏都不會跑進去；開關由 script.js 切換 .open。 */
+.search-wrap{ position:relative; flex:0 0 48px; height:31px; min-width:48px; transition:flex-grow .25s ease; }
+.search-wrap.open{ flex:1 1 48px; }
+.search-toggle{
+  position:absolute; left:0; top:0; z-index:1; box-sizing:border-box; width:48px; height:31px; padding:0;
   display:flex; align-items:center; justify-content:center;
-  color:var(--sub); pointer-events:none; font-size:13px; line-height:1;
+  border:1.5px dashed var(--line); border-radius:999px; background:var(--paper); color:var(--sub);
+  font-size:13px; line-height:1; cursor:pointer; transition:border-color .2s ease, color .2s ease;
+}
+.search-toggle:focus-visible{ outline:2px solid var(--accent, var(--navy-ink)); outline-offset:2px; }
+.search-wrap.open .search-toggle{ border-color:transparent; background:transparent; }
+@media (hover:hover){ .search-wrap:not(.open) .search-toggle:hover{ border-color:var(--accent); color:var(--accent); } }
+.search-wrap .section-search{
+  height:31px; margin:0; padding:0 36px 0 44px; line-height:normal;
+  opacity:0; visibility:hidden; transition:opacity .2s ease, visibility 0s linear .25s; /* 收合時等動畫跑完才 hidden */
+}
+.search-wrap.open .section-search{ opacity:1; visibility:visible; transition:opacity .2s ease; } /* 展開要立刻 visible，focus() 才進得去 */
+.search-wrap .search-clear{ visibility:hidden; }
+.search-wrap.open .search-clear{ display:flex; visibility:visible; } /* 展開時一律顯示：有字是清除、沒字是收合 */
+@media (prefers-reduced-motion:reduce){
+  .search-wrap, .search-wrap .section-search, .search-wrap.open .section-search{ transition:none; }
 }
 /* 搜尋框右邊的清除鈕（篩選頁的搜尋框、最愛編輯視窗的名稱欄共用） */
 .search-wrap .search-clear, .fav-name-input-wrap .search-clear{
@@ -105,7 +130,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   background:none; border:none; padding:0; cursor:pointer; font-family:inherit;
 }
 .search-wrap .search-clear.visible, .fav-name-input-wrap .search-clear.visible{ display:flex; }
-.search-wrap .search-clear:hover, .fav-name-input-wrap .search-clear:hover{ color:var(--ink); }
+@media (hover:hover){ .search-wrap .search-clear:hover, .fav-name-input-wrap .search-clear:hover{ color:var(--ink); } }
 
 .pill-grid{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; align-content:flex-start; }
 .pill{ display:inline-block; }
@@ -117,16 +142,19 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   color:var(--ink); user-select:none; white-space:nowrap;
   transition:background-color .2s ease, color .2s ease, border-color .2s ease;
 }
-#dayGrid .pill input:not(:checked) + label:hover,
-#timeGrid .pill input:not(:checked) + label:hover,
-#branchGrid .pill input:not(:checked) + label:hover,
-#roomGrid .pill input:not(:checked) + label:hover,
-#courseGrid .pill input:not(:checked) + label:hover,
-#teacherGrid .pill input:not(:checked) + label:hover{
-  border-style:dashed; border-color:var(--accent); color:var(--accent);
+/* 所有 :hover 效果都包在 (hover:hover) 裡：觸控裝置點一下之後 :hover 會黏在那顆上，虛線外框一直留著。 */
+@media (hover:hover){
+  #dayGrid .pill input:not(:checked) + label:hover,
+  #timeGrid .pill input:not(:checked) + label:hover,
+  #branchGrid .pill input:not(:checked) + label:hover,
+  #roomGrid .pill input:not(:checked) + label:hover,
+  #courseGrid .pill input:not(:checked) + label:hover,
+  #teacherGrid .pill input:not(:checked) + label:hover{
+    border-style:dashed; border-color:var(--accent); color:var(--accent);
+  }
 }
 .pill input:checked + label{
-  background-color:var(--accent); color:#fff; border-color:var(--accent);
+  background-color:var(--accent-on, var(--accent)); color:#fff; border-color:var(--accent-on, var(--accent));
   background-image:linear-gradient(45deg, rgba(255,255,255,.25) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.25) 50%, rgba(255,255,255,.25) 75%, transparent 75%, transparent);
   background-size:1.5rem 1.5rem;
   animation:pill-stripes 2s linear infinite;
@@ -135,6 +163,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   from{ background-position:1.5rem 0; }
   to{ background-position:0 0; }
 }
+@media (prefers-reduced-motion:reduce){ .pill input:checked + label{ animation:none; } } /* 斜紋留著當選中的標記，只是不流動 */
 .pill-btn{
   display:inline-flex; align-items:center; box-sizing:border-box; height:31px;
   padding:0 14px; border:1.5px dashed var(--line); border-radius:999px;
@@ -142,7 +171,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   color:var(--ink); user-select:none; white-space:nowrap; font-family:inherit;
   transition:border-color .2s ease, color .2s ease;
 }
-.pill-btn:hover{ border-color:var(--accent); color:var(--accent); }
+@media (hover:hover){ .pill-btn:hover{ border-color:var(--accent); color:var(--accent); } }
 .pill input:focus-visible + label{ outline:2px solid var(--accent); outline-offset:2px; }
 .pill.hidden{ display:none; }
 
@@ -162,9 +191,11 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   font-family:inherit; font-weight:700; color:var(--ink);
   cursor:pointer; text-align:left;
 }
-.custom-select-trigger:hover,
+@media (hover:hover){ .custom-select-trigger:hover{ border-style:dashed; border-color:var(--accent); color:var(--accent); } }
 .custom-select.open .custom-select-trigger{ border-style:dashed; border-color:var(--accent); color:var(--accent); }
 .custom-select-trigger:focus{ outline:none; border-color:var(--accent); }
+.custom-select-trigger:focus-visible{ outline:2px solid var(--accent, var(--navy-ink)); outline-offset:2px; }
+.custom-select-option:focus-visible{ outline:2px solid var(--accent, var(--navy-ink)); outline-offset:-2px; } /* 鍵盤操作時選項會真的拿到焦點（common.js），要看得出在哪一項 */
 .custom-select-label{ flex:1; min-width:0; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .custom-select-arrow{ flex:none; font-size:11px; color:var(--sub); transition:transform .15s ease; }
 .custom-select.open .custom-select-arrow{ transform:rotate(180deg); }
@@ -178,7 +209,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   padding:8px 12px; border-radius:10px; font-size:12.5px; font-weight:600; color:var(--ink);
   cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center;
 }
-.custom-select-option:hover{ background:rgba(0,0,0,0.05); }
+@media (hover:hover){ .custom-select-option:hover{ background:rgba(0,0,0,0.05); } }
 .custom-select-option.selected{ color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); }
 /* 月份選單固定 12 個選項，排成 4 欄 3 列的格狀，不要拉成一條長長的直式列表。 */
 #branchStatsMonth.open .custom-select-menu,
@@ -224,7 +255,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   height:31px; padding:0 22px; border:1.5px solid var(--line); border-radius:999px;
   background:var(--paper); color:var(--sub); cursor:pointer;
 }
-.more-btn:hover{ border-style:dashed; border-color:var(--accent); color:var(--accent); }
+@media (hover:hover){ .more-btn:hover{ border-style:dashed; border-color:var(--accent); color:var(--accent); } }
 .more-btn i{ transition:transform .2s ease; font-size:12px; }
 .more-btn.expanded i{ transform:rotate(180deg); }
 
@@ -236,13 +267,34 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   background: var(--paper);
   color: var(--accent);
   font-weight: 700; font-size: 12.5px;
-  font-family: "Nunito", sans-serif; cursor: pointer;
+  font-family: var(--font-ui); cursor: pointer;
   transition: background-color 0.2s ease;
 }
 
 .zone-toggle i {
   font-size: 11px; transition: transform .2s ease;
 }
+/* 地區標題的已選分店數；0 間時 hidden。收合的地區也看得出裡面選了幾間。
+   浮在標題右上角（absolute，不佔寬度）：數字出現、變兩位數都不會讓後面的膠囊位移，連點兩下才不會點歪。 */
+.zone-toggle{ position:relative; }
+.zone-count{
+  position:absolute; top:-7px; right:-5px; z-index:1;
+  display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;
+  min-width:18px; height:18px; padding:0 5px; border-radius:999px;
+  background:var(--accent-on, var(--accent)); color:#fff; font-size:11px; font-weight:800; line-height:1;
+  box-shadow:0 0 0 2px var(--bg, var(--paper)); pointer-events:none;
+}
+.zone-count[hidden]{ display:none; }
+/* 地區裡的「xx全選」：跟標題、分店膠囊排在同一行；全部分店都選了就換成強調色。 */
+.select-all-btn{ gap:5px; padding:0 12px; }
+.select-all-btn i{ font-size:11px; }
+.select-all-btn.on{
+  border-style:solid; border-color:var(--accent-on, var(--accent)); background:var(--accent-on, var(--accent)); color:#fff;
+}
+@media (hover:hover){
+  .select-all-btn.on:hover{ color:#fff; }
+}
+.select-all-btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 .zone-toggle.expanded i {
   transform: rotate(180deg);
 }
@@ -268,12 +320,12 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   background:var(--coral); color:#fff; cursor:wait; box-shadow:0 6px 16px rgba(232,96,76,0.45);
 }
 #scheduleSubmitBtn, #backBtn, #mailBackBtn, #adminBackBtn, #adminLoginBackBtn{ width:80px; height:80px; font-size:28px; }
-.pink-btn{ background:#e0629b; box-shadow:0 6px 16px rgba(224,98,155,0.45); }
+.pink-btn{ background:var(--pink); box-shadow:0 6px 16px rgba(224,98,155,0.45); }
 .gray-btn{ background:#ccc; color:#999; box-shadow:none; } /* 要排在 .pink-btn 後面：「已經是最愛」的愛心要蓋過粉色 */
 .reset-active{ background:#5aa9e6; box-shadow:0 6px 16px rgba(90,169,230,0.45); }
 .teal-btn{ background:var(--teal); box-shadow:0 6px 16px rgba(63,174,143,0.45); }
 .orange-btn{ background:var(--orange); box-shadow:0 6px 16px rgba(240,160,75,0.45); }
-.blue-btn{ background:#4a90d9; box-shadow:0 6px 16px rgba(74,144,217,0.45); }
+.blue-btn{ background:var(--blue); box-shadow:0 6px 16px rgba(74,144,217,0.45); }
 .coral-btn{ background:var(--coral); box-shadow:0 6px 16px rgba(232,96,76,0.45); }
 /* 語音搜尋：沒選任何篩選時查詢鈕變麥克風（.coral-btn，紅色用 --coral，跟縮課日星期標紅、
    查詢中轉圈圈底色同一個紅）。聆聽中（.voice-listening）維持這個紅：外圍兩圈脈衝環
@@ -400,10 +452,10 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   cursor:pointer; font-family:inherit; border:1.5px solid var(--line); background:var(--paper); color:var(--sub);
   transition:background-color .2s ease, border-color .2s ease, color .2s ease;
 }
-.modal-btn:hover{ border-color:var(--sub); }
+@media (hover:hover){ .modal-btn:hover{ border-color:var(--sub); } }
 .modal-btn:disabled{ background:#ccc; color:#999; border-color:#ccc; cursor:not-allowed; }
 .modal-btn-confirm{ background:var(--coral); color:#fff; border-color:var(--coral); }
-.modal-btn-confirm:hover:not(:disabled){ background:#d8543f; border-color:#d8543f; }
+@media (hover:hover){ .modal-btn-confirm:hover:not(:disabled){ background:#d8543f; border-color:#d8543f; } }
 
 .fav-modal-box{ text-align:left; max-width:340px; } /* 一律跟 .modal-box 一起用（position:relative 在那邊） */
 .modal-close-btn{
@@ -412,6 +464,8 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   display:flex; align-items:center; justify-content:center; font-size:17px;
 }
 .fav-modal-box .modal-close-btn{ top:22px; }
+/* 右上角 × 是這些視窗唯一的取消方式（底下不放取消鈕）：內文往下讓出 × 的高度，長句不會被蓋到。 */
+.modal-box:not(.fav-modal-box):has(> .modal-close-btn){ padding-top:36px; }
 .fav-modal-field{ margin-bottom:16px; }
 /* 編輯最愛時才出現的控制項：順序（往前／往後移）與刪除。新增模式 JS 會把它們藏起來。 */
 .fav-order-row{ display:flex; align-items:center; justify-content:space-between; }
@@ -424,10 +478,10 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   color:var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:13px;
   transition:border-color .2s ease;
 }
-.fav-order-btn:hover:not(:disabled){ border-color:var(--sub); }
+@media (hover:hover){ .fav-order-btn:hover:not(:disabled){ border-color:var(--sub); } }
 .fav-order-btn:disabled{ opacity:.3; cursor:default; }
 .fav-delete-btn{ flex:0 0 46px; font-size:15px; color:#c0392b; } /* 邊框、hover 邊框、隱藏（.hidden）都沿用 .modal-btn */
-.fav-delete-btn:hover{ background:#fdf1ef; }
+@media (hover:hover){ .fav-delete-btn:hover{ background:#fdf1ef; } }
 .fav-name-row{ display:flex; gap:8px; }
 .fav-name-row .section-search{ flex:1; min-width:0; margin-bottom:0; }
 .fav-name-random-btn{
@@ -435,13 +489,14 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   background:var(--paper); color:var(--sub); cursor:pointer; font-size:15px;
   transition:border-color .2s ease, border-style .2s ease, color .2s ease;
 }
-.fav-name-random-btn:hover, .fav-name-random-btn:focus{
+.fav-name-random-btn:focus{
   outline:none; border-style:dashed; border-color:var(--coral); color:var(--coral);
 }
+@media (hover:hover){ .fav-name-random-btn:hover{ border-style:dashed; border-color:var(--coral); color:var(--coral); } }
 .fav-name-input-wrap{ position:relative; flex:1; min-width:0; }
 .fav-name-input-wrap .section-search{ padding-right:36px; margin-bottom:0; transition:border-color .2s ease, border-style .2s ease; }
-.fav-name-input-wrap .section-search:hover,
 .fav-name-input-wrap .section-search:focus{ outline:none; border-style:dashed; border-color:var(--coral); }
+@media (hover:hover){ .fav-name-input-wrap .section-search:hover{ border-style:dashed; border-color:var(--coral); } }
 .fav-icon-options, .fav-color-options{ display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; }
 .fav-icon-options input, .fav-color-options input{ position:absolute; opacity:0; width:0; height:0; }
 .fav-icon-options label{
@@ -450,14 +505,14 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   background:var(--paper); color:var(--sub); cursor:pointer; font-size:14px;
   transition:border-color .2s ease, color .2s ease, background-color .2s ease, transform .15s ease;
 }
-.fav-icon-options label:hover{ border-style:dashed; border-color:var(--navy-ink); color:var(--navy-ink); background:var(--bg); }
+@media (hover:hover){ .fav-icon-options label:hover{ border-style:dashed; border-color:var(--navy-ink); color:var(--navy-ink); background:var(--bg); } }
 .fav-icon-options input:checked + label{ border-style:solid; border-color:var(--navy-ink); color:var(--navy-ink); background:var(--bg); transform:scale(1.1); }
 .fav-color-options label{
   display:block; width:32px; height:32px; border-radius:50%; cursor:pointer;
   border:1.5px solid transparent; box-shadow:inset 0 0 0 1.5px rgba(0,0,0,0.08);
   transition:border-color .2s ease, transform .15s ease;
 }
-.fav-color-options label:hover{ border-style:dashed; border-color:var(--ink); }
+@media (hover:hover){ .fav-color-options label:hover{ border-style:dashed; border-color:var(--ink); } }
 .fav-color-options input:checked + label{ border-style:solid; border-color:var(--ink); transform:scale(1.1); }
 #favColor-xmas-stripe + label{ background:var(--xmas-stripe); background-origin:border-box; }
 /* 聖誕的「紅綠斜紋」色票同樣是限時的（2027-01-03 止）：期間內（html.xmas）放在第一格、並把最後一格的青色藏起來（維持 14 顆），過期換回來；已存成紅綠斜紋的最愛不受影響。 */
@@ -535,14 +590,14 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 .result-flag-icon{ color:#f0b400; padding-right:6px; }
 .result-reduced-weekday{ color:var(--coral); } /* 縮課日的課：星期兩個字用最愛預設的那個紅（--coral），不是鮮紅 */
 .teacher-link{
-  color:#c9922e; cursor:pointer;
+  color:var(--gold); cursor:pointer;
 }
-.teacher-link:hover{ color:#a3741a; }
+@media (hover:hover){ .teacher-link:hover{ color:#a3741a; } }
 .teacher-link.busy{ opacity:.5; pointer-events:none; }
 .branch-map-link{
-  color:#4a90d9; text-decoration:none; cursor:pointer;
+  color:var(--blue); text-decoration:none; cursor:pointer;
 }
-.branch-map-link:hover{ text-decoration:underline; }
+@media (hover:hover){ .branch-map-link:hover{ text-decoration:underline; } }
 
 .mail-textarea{
   width:100%; min-height:100px; font-size:12.5px; padding:14px; resize:none;
@@ -551,6 +606,12 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 }
 .mail-textarea:focus{ outline:none; border-style:dashed; border-color:var(--orange); }
 .mail-textarea::placeholder{ color:var(--sub); }
+/* iPhone／iPad（WebKit）的輸入框字級小於 16px 時，點進去整個頁面會被自動放大；只有這群裝置用 16px，
+   其他裝置維持原本的字級。
+   **要放在 .section-search 與 .mail-textarea 自己的 font-size 之後**（同優先權，後面的贏），不然 16px 被蓋回去。-webkit-touch-callout 只有 iOS／iPadOS 的 WebKit 認得。 */
+@supports (-webkit-touch-callout:none){
+  .section-search, .mail-textarea{ font-size:16px; }
+}
 .mail-textarea-wrap{ position:relative; }
 .mail-sent-overlay{
   position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
@@ -609,7 +670,7 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
   background:var(--paper); color:var(--sub); cursor:pointer; font-size:13px; font-weight:800;
   transition:border-color .2s ease, color .2s ease, background-color .2s ease;
 }
-.remind-lead-options label:hover{ border-style:dashed; border-color:var(--navy-ink); color:var(--navy-ink); background:var(--bg); }
+@media (hover:hover){ .remind-lead-options label:hover{ border-style:dashed; border-color:var(--navy-ink); color:var(--navy-ink); background:var(--bg); } }
 .remind-lead-options input:checked + label{ border-style:solid; border-color:var(--navy-ink); color:var(--navy-ink); background:var(--bg); }
 .remind-lead-options input:focus-visible + label{ outline:2px solid var(--navy-ink); outline-offset:2px; }
 
@@ -656,7 +717,7 @@ html[data-theme="dark"] ::selection{ background:#4a4a5c; color:var(--ink); }
 html[data-theme="dark"] ::-moz-selection{ background:#4a4a5c; color:var(--ink); }
 html[data-theme="dark"] .sheet{ box-shadow:0 0 0 1px rgba(255,255,255,.05), 0 8px 24px rgba(0,0,0,.35); }
 html[data-theme="dark"] .custom-select-menu{ box-shadow:0 8px 24px rgba(0,0,0,.5); }
-html[data-theme="dark"] .custom-select-option:hover{ background:rgba(255,255,255,.07); }
+@media (hover:hover){ html[data-theme="dark"] .custom-select-option:hover{ background:rgba(255,255,255,.07); } }
 html[data-theme="dark"] .collapsible .fade-overlay{ background:linear-gradient(to bottom, rgba(35,35,43,0) 0%, var(--paper) 60%); }
 html[data-theme="dark"] .submit-btn:disabled,
 html[data-theme="dark"] .gray-btn,
@@ -664,11 +725,11 @@ html[data-theme="dark"] .modal-btn:disabled{ background:#3b3b47; color:#6c6c7a; 
 html[data-theme="dark"] .modal-overlay{ background:rgba(0,0,0,.62); }
 html[data-theme="dark"] .modal-box{ box-shadow:0 0 0 1px rgba(255,255,255,.06), 0 8px 24px rgba(0,0,0,.5); }
 html[data-theme="dark"] .fav-delete-btn{ color:#ff8274; }
-html[data-theme="dark"] .fav-delete-btn:hover{ background:rgba(232,96,76,.15); }
+@media (hover:hover){ html[data-theme="dark"] .fav-delete-btn:hover{ background:rgba(232,96,76,.15); } }
 html[data-theme="dark"] .fav-color-options label{ box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22); }
 html[data-theme="dark"] .fav-item{ box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18); } /* 最愛可以選 #2b2b2b 這種近黑色，深色背景上要有一圈邊才看得見 */
 html[data-theme="dark"] .teacher-link{ color:#e0b060; }
-html[data-theme="dark"] .teacher-link:hover{ color:#f0c880; }
+@media (hover:hover){ html[data-theme="dark"] .teacher-link:hover{ color:#f0c880; } }
 html[data-theme="dark"] .branch-map-link{ color:#6aa7e8; }
 html[data-theme="dark"] .mail-sent-overlay{ background:rgba(0,0,0,.5); }
 html[data-theme="dark"] .reminder-cancel-overlay{ background:rgba(35,35,43,.88); }

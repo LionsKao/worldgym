@@ -81,7 +81,7 @@
 <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous">
 <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous"></noscript>
 <script src="css-async.js?v=1"></script>
-<link rel="stylesheet" href="style.css?v=151">
+<link rel="stylesheet" href="style.css?v=157">
 <style>#loadingOverlay{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--paper,#fff);z-index:9999;}</style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8513ca23d1fc42f2af05b18ff29c709d"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
@@ -121,9 +121,10 @@
   <div class="sheet" id="mainFormSheet">
     <form id="filterForm">
 
-      <fieldset class="field-block" style="--accent:var(--teal)">
+      <fieldset class="field-block" style="--accent:var(--teal); --accent-on:var(--teal-on)">
+        <legend class="visually-hidden">星期</legend>
         <div class="pill-grid" id="dayGrid">
-          <span class="section-tag" role="img" aria-label="星期"><i class="fa-solid fa-fw fa-calendar-day"></i></span>
+          <span class="section-tag" aria-hidden="true"><i class="fa-solid fa-fw fa-calendar-day"></i></span>
           <span class="pill"><input type="checkbox" name="day" value="today" id="day-today"><label for="day-today">今天</label></span>
           <span class="pill"><input type="checkbox" name="day" value="tomorrow" id="day-tomorrow"><label for="day-tomorrow">明天</label></span>
           <span class="pill"><input type="checkbox" name="day" value="1" id="day-1"><label for="day-1">一</label></span>
@@ -136,30 +137,29 @@
         </div>
       </fieldset>
 
-      <fieldset class="field-block" style="--accent:#e0629b">
+      <fieldset class="field-block" style="--accent:var(--pink); --accent-on:var(--pink-on)">
+        <legend class="visually-hidden">時段</legend>
         <div class="pill-grid" id="timeGrid">
-          <span class="section-tag" role="img" aria-label="時段"><i class="fa-solid fa-fw fa-clock"></i></span>
+          <span class="section-tag" aria-hidden="true"><i class="fa-solid fa-fw fa-clock"></i></span>
           <span class="pill"><input type="checkbox" name="time" value="0600" id="time-0600"><label for="time-0600">06 - 11</label></span>
           <span class="pill"><input type="checkbox" name="time" value="1200" id="time-1200"><label for="time-1200">12 - 17</label></span>
           <span class="pill"><input type="checkbox" name="time" value="1800" id="time-1800"><label for="time-1800">18 - 23</label></span>
         </div>
       </fieldset>
 
-      <fieldset class="field-block" style="--accent:#4a90d9">
+      <fieldset class="field-block" style="--accent:var(--blue); --accent-on:var(--blue-on)">
+        <legend class="visually-hidden">分店</legend>
         <div class="section-head" id="branchSectionHead">
-          <span class="section-tag" role="img" aria-label="分店"><i class="fa-solid fa-fw fa-location-dot"></i></span>
+          <span class="section-tag" aria-hidden="true"><i class="fa-solid fa-fw fa-location-dot"></i></span>
         <button type="button" class="pill-btn geo-filter-btn" data-radius-km="1">1km</button>
         <button type="button" class="pill-btn geo-filter-btn" data-radius-km="3">3km</button>
         <button type="button" class="pill-btn geo-filter-btn" data-radius-km="5">5km</button>
-        <button type="button" class="pill-btn" data-select-all-city="台北">台北全選</button>
-        <button type="button" class="pill-btn" data-select-all-city="新北">新北全選</button>
-        <button type="button" class="pill-btn" data-select-all-zone="台中區" data-select-all-label="台中">台中全選</button>
-        <button type="button" class="pill-btn" data-select-all-zone="台南區" data-select-all-label="台南">台南全選</button>
-        <button type="button" class="pill-btn" data-select-all-zone="高屏區" data-select-all-label="高屏">高屏全選</button>
         </div>
         <div class="pill-grid" id="branchGrid">
-        <button type="button" class="zone-toggle expanded" data-zone-name="台北區">台北 <i class="fa-solid fa-chevron-down"></i></button>
+        <button type="button" class="zone-toggle expanded" data-zone-name="台北區">台北<span class="zone-count" hidden></span><i class="fa-solid fa-chevron-down"></i></button>
         <span class="zone-group" data-zone-name="台北區">
+          <button type="button" class="pill-btn select-all-btn" data-select-all-city="台北" aria-label="台北全選"><i class="fa-solid fa-check-double"></i>台北</button>
+          <button type="button" class="pill-btn select-all-btn" data-select-all-city="新北" aria-label="新北全選"><i class="fa-solid fa-check-double"></i>新北</button>
           <span class="pill"><input type="checkbox" name="branch" value="taipei-station" id="branch-taipei-station" data-city="台北" data-map-url="https://maps.app.goo.gl/ZgsuqSQPPUJC5Mnd8" data-lat="25.0463368" data-lng="121.5157925"><label for="branch-taipei-station">站前</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="taipei-gongguan" id="branch-taipei-gongguan" data-city="台北" data-map-url="https://maps.app.goo.gl/ibX4SmGsbJxTCW4JA" data-lat="25.0146218" data-lng="121.5342506"><label for="branch-taipei-gongguan">公館</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="taipei-ximen" id="branch-taipei-ximen" data-city="台北" data-map-url="https://maps.app.goo.gl/NRG4XofAEp9GiGou9" data-lat="25.0454581" data-lng="121.5061511"><label for="branch-taipei-ximen">西門</label></span>
@@ -206,7 +206,7 @@
           <span class="pill"><input type="checkbox" name="branch" value="hualian-guolian" id="branch-hualian-guolian" data-city="花蓮" data-map-url="https://maps.app.goo.gl/og6C5nnq4am7tNim9" data-lat="23.9904468" data-lng="121.6058111"><label for="branch-hualian-guolian">國聯</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="hualien-jian" id="branch-hualien-jian" data-city="花蓮" data-map-url="https://maps.app.goo.gl/5Nng6S3cGeBE32vS8" data-lat="23.9737493" data-lng="121.5791304"><label for="branch-hualien-jian">吉安</label></span>
         </span>
-        <button type="button" class="zone-toggle" data-zone-name="桃園區">桃園 <i class="fa-solid fa-chevron-down"></i></button>
+        <button type="button" class="zone-toggle" data-zone-name="桃園區">桃園<span class="zone-count" hidden></span><i class="fa-solid fa-chevron-down"></i></button>
         <span class="zone-group collapsed" data-zone-name="桃園區">
           <span class="pill"><input type="checkbox" name="branch" value="taoyuan-fuxing" id="branch-taoyuan-fuxing" data-city="桃園" data-map-url="https://maps.app.goo.gl/jPvi7UaJ33J13bRW9" data-lat="24.9903963" data-lng="121.3113873"><label for="branch-taoyuan-fuxing">復興</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="taoyuan-dayou" id="branch-taoyuan-dayou" data-city="桃園" data-map-url="https://maps.app.goo.gl/BMww2xtfHrotcHNy9" data-lat="25.0155294" data-lng="121.3171539"><label for="branch-taoyuan-dayou">大有</label></span>
@@ -219,7 +219,7 @@
           <span class="pill"><input type="checkbox" name="branch" value="taoyuan-yiwen" id="branch-taoyuan-yiwen" data-city="桃園" data-map-url="https://maps.app.goo.gl/txiuh9sbXwXutxgq6" data-lat="25.0153201" data-lng="121.3011558"><label for="branch-taoyuan-yiwen">藝文</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="taoyuan-bade" id="branch-taoyuan-bade" data-city="桃園" data-map-url="https://maps.app.goo.gl/ymwohLsMbgd3SC2n6" data-lat="24.9605574" data-lng="121.2989588"><label for="branch-taoyuan-bade">八德</label></span>
         </span>
-        <button type="button" class="zone-toggle" data-zone-name="新竹區">新竹 <i class="fa-solid fa-chevron-down"></i></button>
+        <button type="button" class="zone-toggle" data-zone-name="新竹區">新竹<span class="zone-count" hidden></span><i class="fa-solid fa-chevron-down"></i></button>
         <span class="zone-group collapsed" data-zone-name="新竹區">
           <span class="pill"><input type="checkbox" name="branch" value="hsinchu-zhongzheng" id="branch-hsinchu-zhongzheng" data-city="新竹" data-map-url="https://maps.app.goo.gl/grNFMjRMmeFQkT6U6" data-lat="24.8059385" data-lng="120.9693373"><label for="branch-hsinchu-zhongzheng">中正</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="hsinchu-zhonghua" id="branch-hsinchu-zhonghua" data-city="新竹" data-map-url="https://maps.app.goo.gl/R18X9qwusCYfnqZV7" data-lat="24.8062049" data-lng="120.9777592"><label for="branch-hsinchu-zhonghua">新竹中華</label></span>
@@ -232,8 +232,9 @@
           <span class="pill"><input type="checkbox" name="branch" value="miaoli-zhunan" id="branch-miaoli-zhunan" data-city="苗栗" data-map-url="https://maps.app.goo.gl/iG6aXaeFyU1TqsL57" data-lat="24.6858828" data-lng="120.8779801"><label for="branch-miaoli-zhunan">竹南</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="miaoli-zhongzheng" id="branch-miaoli-zhongzheng" data-city="苗栗" data-map-url="https://maps.app.goo.gl/zC9MTuiFctV8oh9X7" data-lat="24.5610679" data-lng="120.8231786"><label for="branch-miaoli-zhongzheng">苗栗中正</label></span>
         </span>
-        <button type="button" class="zone-toggle" data-zone-name="台中區">台中 <i class="fa-solid fa-chevron-down"></i></button>
+        <button type="button" class="zone-toggle" data-zone-name="台中區">台中<span class="zone-count" hidden></span><i class="fa-solid fa-chevron-down"></i></button>
         <span class="zone-group collapsed" data-zone-name="台中區">
+          <button type="button" class="pill-btn select-all-btn" data-select-all-zone="台中區" data-select-all-label="台中" aria-label="台中全選"><i class="fa-solid fa-check-double"></i>台中</button>
           <span class="pill"><input type="checkbox" name="branch" value="taichung-e-chung" id="branch-taichung-e-chung" data-city="台中" data-map-url="https://maps.app.goo.gl/zS2xhYh4NiryC3DA8" data-lat="24.1485954" data-lng="120.6833372"><label for="branch-taichung-e-chung">一中</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="taichung-meicun" id="branch-taichung-meicun" data-city="台中" data-map-url="https://maps.app.goo.gl/KiDNjNixo3cDL7yb7" data-lat="24.1547283" data-lng="120.6617222"><label for="branch-taichung-meicun">美村</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="taichung-chongde" id="branch-taichung-chongde" data-city="台中" data-map-url="https://maps.app.goo.gl/mHzdXgAUvL2wkvzw7" data-lat="24.1688963" data-lng="120.6855907"><label for="branch-taichung-chongde">崇德</label></span>
@@ -256,8 +257,9 @@
           <span class="pill"><input type="checkbox" name="branch" value="yunlin-douliu" id="branch-yunlin-douliu" data-city="雲林" data-map-url="https://maps.app.goo.gl/ULZePGpuUfX7WjFC7" data-lat="23.7116089" data-lng="120.5386517"><label for="branch-yunlin-douliu">斗六</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="yunlin-huwei" id="branch-yunlin-huwei" data-city="雲林" data-map-url="https://maps.app.goo.gl/4f1JvJsGxrp7Fgi98" data-lat="23.7088283" data-lng="120.4310118"><label for="branch-yunlin-huwei">虎尾</label></span>
         </span>
-        <button type="button" class="zone-toggle" data-zone-name="台南區">台南 <i class="fa-solid fa-chevron-down"></i></button>
+        <button type="button" class="zone-toggle" data-zone-name="台南區">台南<span class="zone-count" hidden></span><i class="fa-solid fa-chevron-down"></i></button>
         <span class="zone-group collapsed" data-zone-name="台南區">
+          <button type="button" class="pill-btn select-all-btn" data-select-all-zone="台南區" data-select-all-label="台南" aria-label="台南全選"><i class="fa-solid fa-check-double"></i>台南</button>
           <span class="pill"><input type="checkbox" name="branch" value="tainan-focus" id="branch-tainan-focus" data-city="台南" data-map-url="https://maps.app.goo.gl/3s1TMKLqCXNFGrYq5" data-lat="22.9956598" data-lng="120.2101912"><label for="branch-tainan-focus">FOCUS</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="chiayi-minzu" id="branch-chiayi-minzu" data-city="嘉義" data-map-url="https://maps.app.goo.gl/s89DJ8DDAUngqq3D9" data-lat="23.4759146" data-lng="120.4456121"><label for="branch-chiayi-minzu">民族</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="tainan-haian" id="branch-tainan-haian" data-city="台南" data-map-url="https://maps.app.goo.gl/7SwH4a6YY6xv1epF6" data-lat="23.0123349" data-lng="120.200225"><label for="branch-tainan-haian">海安</label></span>
@@ -273,8 +275,9 @@
           <span class="pill"><input type="checkbox" name="branch" value="chiayi-xingye" id="branch-chiayi-xingye" data-city="嘉義" data-map-url="https://maps.app.goo.gl/sQcSFJviXx9GsuSUA" data-lat="23.4699653" data-lng="120.4335363"><label for="branch-chiayi-xingye">興業</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="tainan-shulin" id="branch-tainan-shulin" data-city="台南" data-map-url="https://maps.app.goo.gl/5c1XUxJmSwpR6xwW6" data-lat="22.9863119" data-lng="120.1967852"><label for="branch-tainan-shulin">樹林</label></span>
         </span>
-        <button type="button" class="zone-toggle" data-zone-name="高屏區">高屏 <i class="fa-solid fa-chevron-down"></i></button>
+        <button type="button" class="zone-toggle" data-zone-name="高屏區">高屏<span class="zone-count" hidden></span><i class="fa-solid fa-chevron-down"></i></button>
         <span class="zone-group collapsed" data-zone-name="高屏區">
+          <button type="button" class="pill-btn select-all-btn" data-select-all-zone="高屏區" data-select-all-label="高屏" aria-label="高屏全選"><i class="fa-solid fa-check-double"></i>高屏</button>
           <span class="pill"><input type="checkbox" name="branch" value="kaohsiung-sogo" id="branch-kaohsiung-sogo" data-city="高雄" data-map-url="https://maps.app.goo.gl/7gYeSrW5dP16JZN86" data-lat="22.6143204" data-lng="120.3061989"><label for="branch-kaohsiung-sogo">SOGO</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="kaohsiung-baocheng" id="branch-kaohsiung-baocheng" data-city="高雄" data-map-url="https://maps.app.goo.gl/iXPWLovo6kSDTey48" data-lat="22.6054477" data-lng="120.3098041"><label for="branch-kaohsiung-baocheng">寶成</label></span>
           <span class="pill"><input type="checkbox" name="branch" value="kaohsiung-datong-heping" id="branch-kaohsiung-datong-heping" data-city="高雄" data-map-url="https://maps.app.goo.gl/AtHVjrippYADsdUT9" data-lat="22.6308996" data-lng="120.3179939"><label for="branch-kaohsiung-datong-heping">大統和平</label></span>
@@ -290,17 +293,19 @@
         </div>
       </fieldset>
 
-      <fieldset class="field-block" style="--accent:var(--orange)">
+      <fieldset class="field-block" style="--accent:var(--orange); --accent-on:var(--orange-on)">
+        <legend class="visually-hidden">教室類型</legend>
         <div class="pill-grid" id="roomGrid">
-          <span class="section-tag" role="img" aria-label="教室類型"><i class="fa-solid fa-fw fa-store"></i></span>
+          <span class="section-tag" aria-hidden="true"><i class="fa-solid fa-fw fa-store"></i></span>
           <span class="pill"><input type="checkbox" name="room" value="團體教室" id="room-團體教室"><label for="room-團體教室">團體</label></span>
           <span class="pill"><input type="checkbox" name="room" value="飛輪教室" id="room-飛輪教室"><label for="room-飛輪教室">飛輪</label></span>
         </div>
       </fieldset>
 
-      <fieldset class="field-block" style="--accent:#8a6fb3">
+      <fieldset class="field-block" style="--accent:var(--violet); --accent-on:var(--violet-on)">
+        <legend class="visually-hidden">課程</legend>
         <div class="section-head">
-          <span class="section-tag" role="img" aria-label="課程"><i class="fa-solid fa-fw fa-face-smile"></i></span>
+          <span class="section-tag" aria-hidden="true"><i class="fa-solid fa-fw fa-face-smile"></i></span>
         </div>
         <div class="collapsible" id="courseWrap">
           <div class="pill-grid" id="courseGrid"><div class="empty-hint">讀取中…</div></div>
@@ -313,14 +318,15 @@
         </div>
       </fieldset>
 
-      <fieldset class="field-block" style="--accent:#c9922e">
+      <fieldset class="field-block" style="--accent:var(--gold); --accent-on:var(--gold-on)">
+        <legend class="visually-hidden">老師</legend>
         <div class="section-head">
-          <span class="section-tag" role="img" aria-label="老師"><i class="fa-solid fa-fw fa-user"></i></span>
-        </div>
-        <div class="search-wrap">
-          <span class="search-icons"><i class="fa-solid fa-magnifying-glass"></i></span>
-          <input type="text" class="section-search" data-search-for="teacherGrid" data-collapsible="teacherWrap" aria-label="搜尋老師" placeholder="搜尋老師" maxlength="30">
-          <button type="button" class="search-clear" aria-label="清除搜尋">&times;</button>
+          <span class="section-tag" aria-hidden="true"><i class="fa-solid fa-fw fa-user"></i></span>
+          <div class="search-wrap" id="teacherSearchWrap">
+            <button type="button" class="search-toggle" aria-label="搜尋老師" aria-expanded="false" aria-controls="teacherSearchInput"><i class="fa-solid fa-magnifying-glass"></i></button>
+            <input type="text" id="teacherSearchInput" class="section-search" data-search-for="teacherGrid" data-collapsible="teacherWrap" aria-label="搜尋老師" placeholder="搜尋老師" maxlength="30">
+            <button type="button" class="search-clear" aria-label="清除搜尋">&times;</button>
+          </div>
         </div>
         <div class="collapsible" id="teacherWrap">
           <div class="pill-grid" id="teacherGrid"><div class="empty-hint">讀取中…</div></div>
@@ -334,12 +340,12 @@
       </fieldset>
 
       <div class="submit-btn-wrap" id="submitBtnWrap">
-        <button type="button" class="submit-btn gray-btn" id="resetFiltersBtn" aria-label="清除已選篩選"><i class="fa-solid fa-backward-step"></i></button>
+        <button type="button" class="submit-btn gray-btn" id="resetFiltersBtn" aria-label="清除已選篩選"><i class="fa-solid fa-eraser"></i></button>
         <span class="tooltip-wrap" id="submitBtnTooltipWrap">
           <span class="hint-tooltip" id="submitTooltip" aria-live="polite"></span>
           <button type="submit" class="submit-btn" id="scheduleSubmitBtn" aria-label="查詢課表"><i class="fa-solid fa-magnifying-glass"></i><span class="voice-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span></button>
         </span>
-        <button type="button" class="submit-btn orange-btn" id="notifyBtn" aria-label="通知"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+        <button type="button" class="submit-btn orange-btn" id="notifyBtn" aria-label="更多"><i class="fa-solid fa-ellipsis-vertical"></i></button>
       </div>
     </form>
 
@@ -362,10 +368,10 @@
     </div>
   </div>
 
-  <div class="sheet hidden" id="branchStatsSheet" style="--accent:#4a90d9">
+  <div class="sheet hidden" id="branchStatsSheet" style="--accent:var(--blue)">
     <div class="section-head">
       <h2 class="visually-hidden">分店查詢次數排行</h2>
-      <span class="section-tag" role="img" aria-label="分店查詢排行" style="--accent:#4a90d9"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-location-dot"></i></span>
+      <span class="section-tag" role="img" aria-label="分店查詢排行" style="--accent:var(--blue)"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-location-dot"></i></span>
     </div>
     <div class="branch-stats-filter-row">
       <div id="branchStatsYear" class="custom-select branch-stats-select" aria-label="年">
@@ -380,10 +386,10 @@
     <div id="branchStatsWrap" class="branch-stats-wrap"><div class="empty-hint">讀取中…</div></div>
   </div>
 
-  <div class="sheet hidden" id="courseStatsSheet" style="--accent:#8a6fb3">
+  <div class="sheet hidden" id="courseStatsSheet" style="--accent:var(--violet)">
     <div class="section-head">
       <h2 class="visually-hidden">課程查詢次數排行</h2>
-      <span class="section-tag" role="img" aria-label="課程查詢排行" style="--accent:#8a6fb3"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-face-smile"></i></span>
+      <span class="section-tag" role="img" aria-label="課程查詢排行" style="--accent:var(--violet)"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-face-smile"></i></span>
     </div>
     <div class="branch-stats-filter-row">
       <div id="courseStatsYear" class="custom-select branch-stats-select" aria-label="年">
@@ -398,10 +404,10 @@
     <div id="courseStatsWrap" class="branch-stats-wrap"><div class="empty-hint">讀取中…</div></div>
   </div>
 
-  <div class="sheet hidden" id="teacherStatsSheet" style="--accent:#c9922e">
+  <div class="sheet hidden" id="teacherStatsSheet" style="--accent:var(--gold)">
     <div class="section-head">
       <h2 class="visually-hidden">老師查詢次數排行</h2>
-      <span class="section-tag" role="img" aria-label="老師查詢排行" style="--accent:#c9922e"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-user"></i></span>
+      <span class="section-tag" role="img" aria-label="老師查詢排行" style="--accent:var(--gold)"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-user"></i></span>
     </div>
     <div class="branch-stats-filter-row">
       <div id="teacherStatsYear" class="custom-select branch-stats-select" aria-label="年">
@@ -418,13 +424,13 @@
 
   <div id="reminderView" class="sheet hidden">
     <div class="section-head">
-      <span class="section-tag" role="img" aria-label="通知" style="--accent:#d99a1b"><i class="fa-solid fa-fw fa-bell"></i></span>
+      <span class="section-tag" role="img" aria-label="通知" style="--accent:var(--amber)"><i class="fa-solid fa-fw fa-bell"></i></span>
       <span class="tooltip-wrap" id="notifyInfoBtnWrap">
         <span class="hint-tooltip wrap" id="notifyInfoTooltip">想使用通知功能？請使用 Safari 開啟，點擊「分享」並「加入主畫面」以開啟 App 模式與通知功能！<i class="fa-solid fa-bell"></i> <i class="fa-solid fa-wand-magic-sparkles"></i></span>
         <button type="button" class="section-tag" id="notifyInfoBtn" aria-label="通知說明" style="--accent:#9a9a9a"><i class="fa-solid fa-fw fa-circle-info"></i></button>
       </span>
     </div>
-    <div class="pill-grid" id="reminderGrid" style="display:block; --accent:#d99a1b;"></div>
+    <div class="pill-grid" id="reminderGrid" style="display:block; --accent:var(--amber);"></div>
   </div>
 
   <div id="mailView" class="sheet hidden">
@@ -442,8 +448,8 @@
 
   <div class="sheet hidden" id="mailDisclaimerSheet">
     <div class="section-head">
-      <span class="section-tag" role="img" aria-label="分享" style="--accent:#e0629b"><i class="fa-solid fa-fw fa-share-nodes"></i></span>
-      <button type="button" class="section-tag" id="copyUrlBtn" aria-label="複製網站網址" style="--accent:#4a90d9"><i class="fa-solid fa-fw fa-link"></i></button>
+      <span class="section-tag" role="img" aria-label="分享" style="--accent:var(--pink)"><i class="fa-solid fa-fw fa-share-nodes"></i></span>
+      <button type="button" class="section-tag" id="copyUrlBtn" aria-label="複製網站網址" style="--accent:var(--blue)"><i class="fa-solid fa-fw fa-link"></i></button>
       <span class="tooltip-wrap" id="qrCodeBtnWrap">
         <span class="hint-tooltip qr-tooltip" id="qrCodeTooltip"><img src="icons/qrcode.png?v=1" width="132" height="132" alt="網站 QR Code" loading="lazy"></span>
         <button type="button" class="section-tag" id="qrCodeBtn" aria-label="分享 QR Code" style="--accent:#2f8f5b"><i class="fa-solid fa-fw fa-qrcode"></i></button>
@@ -488,12 +494,11 @@
 
 <dialog id="clearMemoryModal" class="modal-overlay" aria-label="清除記憶">
   <div class="modal-box">
-    <button type="button" class="modal-close-btn" id="clearMemoryCloseBtn" aria-label="取消"><i class="fa-solid fa-xmark"></i></button>
+    <button type="button" class="modal-close-btn" id="clearMemoryCloseBtn" aria-label="取消" autofocus><i class="fa-solid fa-xmark"></i></button>
     <p class="modal-text modal-text-icons" role="img" aria-label="要清除什麼？"><i class="fa-solid fa-trash"></i><i class="fa-solid fa-fw fa-question"></i></p>
     <div class="modal-actions modal-actions-stack">
       <button type="button" class="modal-btn" id="clearFiltersMemoryBtn">清除篩選記憶</button>
       <button type="button" class="modal-btn modal-btn-confirm" id="clearFavoritesBtn">清除我的最愛</button>
-      <button type="button" class="modal-btn" id="clearMemoryCancelBtn" autofocus>取消</button>
     </div>
   </div>
 </dialog>
@@ -511,7 +516,6 @@
     </div>
     <p class="modal-text hidden" id="notifyPermissionText"></p>
     <div class="modal-actions">
-      <button type="button" class="modal-btn" id="notifyPermissionCancelBtn">取消</button>
       <button type="button" class="modal-btn modal-btn-confirm" id="notifyPermissionConfirmBtn">確定</button>
     </div>
   </div>
@@ -522,7 +526,6 @@
     <button type="button" class="modal-close-btn" id="geoPermissionCloseBtn" aria-label="取消"><i class="fa-solid fa-xmark"></i></button>
     <p class="modal-text" id="geoPermissionText">依目前位置篩選分店，<br>需要允許定位權限。</p>
     <div class="modal-actions">
-      <button type="button" class="modal-btn" id="geoPermissionCancelBtn">取消</button>
       <button type="button" class="modal-btn modal-btn-confirm" id="geoPermissionConfirmBtn">確定</button>
     </div>
   </div>
@@ -639,7 +642,7 @@
 </dialog>
 
 <script src="load-guard.js?v=1"></script>
-<script src="common.js?v=11"></script>
-<script src="script.js?v=263"></script>
+<script src="common.js?v=12"></script>
+<script src="script.js?v=267"></script>
 </body>
 </html>

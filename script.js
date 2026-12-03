@@ -681,6 +681,7 @@ function initBranchGrid(){
 
       group.classList.toggle("collapsed", isCollapsing);
       toggle.classList.toggle("expanded", !isCollapsing);
+      toggle.setAttribute("aria-expanded", String(!isCollapsing));
     });
   });
 
@@ -692,6 +693,7 @@ function initBranchGrid(){
     const isExpanded = getZoneState(zoneName, zoneName === "台北區");
     group.classList.toggle("collapsed", !isExpanded);
     toggle.classList.toggle("expanded", isExpanded);
+    toggle.setAttribute("aria-expanded", String(isExpanded));
   });
 
   function selectAllAndExpand(inputs, trackLabel, zoneName){
@@ -707,25 +709,52 @@ function initBranchGrid(){
     }
   }
 
-  branchSectionHead.querySelectorAll("[data-select-all-city]").forEach(btn => {
+  // 全選鈕在各地區裡（跟地區標題、分店膠囊同一行），所以從 grid 找；桃園、新竹沒有全選（語音搜尋把每顆全選鈕當成整區詞）。
+  const cityInputs = btn => branchInputs.filter(input => input.dataset.city === btn.dataset.selectAllCity);
+  const zoneInputs = btn => [...grid.querySelector(`.zone-group[data-zone-name="${btn.dataset.selectAllZone}"]`).querySelectorAll('input[name="branch"]')];
+  grid.querySelectorAll("[data-select-all-city]").forEach(btn => {
     const cityName = btn.dataset.selectAllCity;
-    btn.addEventListener("click", () => {
-      const inputs = branchInputs.filter(input => input.dataset.city === cityName);
-      selectAllAndExpand(inputs, cityName, ZONE_MAP[cityName] || cityName);
-    });
+    selectAllGroups.push({ btn, inputs: () => cityInputs(btn) });
+    btn.addEventListener("click", () => selectAllAndExpand(cityInputs(btn), cityName, ZONE_MAP[cityName] || cityName));
   });
-
-  branchSectionHead.querySelectorAll("[data-select-all-zone]").forEach(btn => {
-    const zoneName = btn.dataset.selectAllZone;
-    const label = btn.dataset.selectAllLabel;
-    btn.addEventListener("click", () => {
-      const inputs = [...grid.querySelector(`.zone-group[data-zone-name="${zoneName}"]`).querySelectorAll('input[name="branch"]')];
-      selectAllAndExpand(inputs, label, zoneName);
-    });
+  grid.querySelectorAll("[data-select-all-zone]").forEach(btn => {
+    selectAllGroups.push({ btn, inputs: () => zoneInputs(btn) });
+    btn.addEventListener("click", () => selectAllAndExpand(zoneInputs(btn), btn.dataset.selectAllLabel, btn.dataset.selectAllZone));
+  });
+  zoneCountGroups = [...grid.querySelectorAll(".zone-group")].map(group => {
+    const toggle = zoneToggles[group.dataset.zoneName]?.toggle;
+    return {
+      toggle,
+      name: toggle?.firstChild?.textContent.trim(), // 標題的可見文字（台北、桃園…）
+      count: toggle?.querySelector(".zone-count"),
+      inputs: [...group.querySelectorAll('input[name="branch"]')]
+    };
   });
 
   // 分店在各分區內再依使用者點擊次數重排（常用分店排前面），改成搬動既有節點，不用重新產生 DOM。
   reorderBranchGrids();
+  updateZoneCounts();
+}
+// 每個地區標題旁的已選數量徽章，與各「xx全選」鈕的 .on（該範圍分店全部勾選）。updateSubmitState() 會呼叫，
+// 勾選、全選、套用最愛、定位、語音、重設都會經過；initBranchGrid() 之前（還沒建立快取）什麼都不做。
+let zoneCountGroups = [];
+const selectAllGroups = [];
+function updateZoneCounts(){
+  zoneCountGroups.forEach(({ toggle, name, count, inputs }) => {
+    if (!count) return;
+    const n = inputs.reduce((sum, input) => sum + (input.checked ? 1 : 0), 0);
+    count.hidden = n === 0;
+    count.textContent = n || "";
+    // 螢幕閱讀器只會唸出「台北22」，數字沒有意義：標題的名稱帶上「已選 N 間」（可見文字「台北」仍包含在內）。
+    if (n) toggle.setAttribute("aria-label", `${name}，已選 ${n} 間`);
+    else toggle.removeAttribute("aria-label");
+  });
+  selectAllGroups.forEach(({ btn, inputs }) => {
+    const list = inputs();
+    const allChecked = list.length > 0 && list.every(input => input.checked);
+    btn.classList.toggle("on", allChecked);
+    btn.setAttribute("aria-pressed", String(allChecked)); // 「已全選」不能只靠顏色表達
+  });
 }
 // 分店各分區內依常用次數重排；分店有好幾個分區，次數表只解析一次（載入時與返回篩選頁時共用）。
 function reorderBranchGrids(){
@@ -779,10 +808,45 @@ document.querySelectorAll(".section-search").forEach(input => {
     if (!wrapId) return;
     setSectionExpanded(document.getElementById(wrapId), document.querySelector(`.more-btn[data-target="${wrapId}"]`), text !== "");
   });
+  // 老師搜尋的放大鏡（.search-toggle）：點了才橫向展開搜尋框；收合一律清空文字並觸發 input，名單恢復完整，不會留下看不見的篩選。
+  const searchWrap = input.closest(".search-wrap");
+  const toggleBtn = searchWrap?.querySelector(".search-toggle");
+  function setSearchOpen(open){
+    if (!toggleBtn || searchWrap.classList.contains("open") === open) return;
+    if (!open && input.value !== ""){
+      input.value = "";
+      input.dispatchEvent(new Event("input"));
+    }
+    searchWrap.classList.toggle("open", open);
+    toggleBtn.setAttribute("aria-expanded", String(open));
+    clearBtn?.setAttribute("aria-label", open ? "收合搜尋" : "清除搜尋");
+  }
+  searchWrap?.addEventListener("wg-search-close", () => setSearchOpen(false));
+  toggleBtn?.addEventListener("click", () => {
+    const open = !searchWrap.classList.contains("open");
+    setSearchOpen(open);
+    if (open) input.focus(); // 同一個點擊手勢內 focus，iOS 才會叫出鍵盤
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !toggleBtn || !searchWrap.classList.contains("open")) return;
+    e.preventDefault();
+    setSearchOpen(false);
+    toggleBtn.focus();
+  });
+  // 刻意不做「失焦且沒字就自動收合」：iOS 點按鈕不會給它焦點，失焦先收合、接著 click 又展開，會閃一下。
   clearBtn?.addEventListener("click", () => {
+    if (toggleBtn && input.value === ""){ // 沒字時 × 的作用是收合
+      setSearchOpen(false);
+      toggleBtn.focus();
+      return;
+    }
     input.value = "";
     input.dispatchEvent(new Event("input"));
     input.focus();
+  });
+  // 展開但還沒打字時，× 的提示改成「收合」
+  if (toggleBtn) input.addEventListener("input", () => {
+    clearBtn?.setAttribute("aria-label", input.value === "" ? "收合搜尋" : "清除搜尋");
   });
 });
 
@@ -808,6 +872,7 @@ function updateSubmitState(){
   const valid = isSearchValid();
   document.getElementById("scheduleSubmitBtn").classList.toggle("gray-btn", !valid);
   refreshSubmitIcon();
+  updateZoneCounts();
 }
 const pillWarnTooltip = document.createElement("div");
 pillWarnTooltip.id = "pillWarnTooltip";
@@ -1032,6 +1097,7 @@ document.getElementById("resetFiltersBtn").addEventListener("click", (e) => {
     input.value = "";
     input.dispatchEvent(new Event("input"));
   });
+  document.querySelectorAll("#filterForm .search-wrap").forEach(wrap => wrap.dispatchEvent(new Event("wg-search-close"))); // 老師搜尋列一併收合
   const defaultRoomInput = document.querySelector('input[name="room"][value="團體教室"]');
   if (defaultRoomInput) defaultRoomInput.checked = true;
   updateSubmitState();
@@ -1496,7 +1562,6 @@ function appendFavEditNotice(grid){
 
 const clearMemoryModal = document.getElementById("clearMemoryModal");
 document.getElementById("clearMemoryBtn").addEventListener("click", () => openModal(clearMemoryModal));
-document.getElementById("clearMemoryCancelBtn").addEventListener("click", () => clearMemoryModal.close());
 document.getElementById("clearMemoryCloseBtn").addEventListener("click", () => clearMemoryModal.close());
 // 「篩選記憶」＝勾選條件、常用排序（點擊次數）、分店地區展開狀態；新增這類記憶的 key 要加進來。
 // 其餘（wg_client_id、提醒分鐘、wg_theme 主題偏好、各種旗標）不清：清掉 wg_client_id 會讓同一個人在最愛統計裡變成新使用者。
@@ -1647,7 +1712,7 @@ if (isVoiceSupported() && navigator.permissions?.query){
   }).catch(() => {}); // 查不到（例如 Safari 不支援 "microphone" descriptor）就維持 "unknown"，退回 onerror 的 fallback
 }
 
-const loadVoiceSearch = createVendorScriptLoader("voice-search.js?v=26", () => !!window.WGVoiceSearch);
+const loadVoiceSearch = createVendorScriptLoader("voice-search.js?v=27", () => !!window.WGVoiceSearch);
 let activeRecognition = null;
 let voiceTimeoutTimer = null;
 const VOICE_RECOGNITION_TIMEOUT_MS = 6000;
@@ -1701,7 +1766,7 @@ function setVoiceRecordingLock(active){
   // 最愛晶片（點了直接套用並查詢，進結果頁）與分店區的距離／全選鈕（直接改勾選）也會改掉篩選，一樣要鎖：
   // 不然語音結果回來時整組取代，手動的改動毫無提示地消失，或結果頁被語音那一輪的查詢蓋掉。這些元素數量少、
   // 最愛晶片又會重畫，不快取、每次現查。
-  document.querySelectorAll("#favoriteGrid .fav-item, #branchSectionHead .pill-btn").forEach(el => {
+  document.querySelectorAll("#favoriteGrid .fav-item, #branchSectionHead .pill-btn, #branchGrid .pill-btn").forEach(el => {
     el.disabled = active;
     el.classList.toggle("voice-dimmed", active);
   });
@@ -2181,7 +2246,6 @@ function closeNotifyPermissionModal(){
   notifyPermissionModal.close();
   pendingReminderBell = null;
 }
-document.getElementById("notifyPermissionCancelBtn").addEventListener("click", closeNotifyPermissionModal);
 document.getElementById("notifyPermissionCloseBtn").addEventListener("click", closeNotifyPermissionModal);
 onModalCancel(notifyPermissionModal, closeNotifyPermissionModal); // Esc／返回手勢也要清掉 pendingReminderBell
 document.getElementById("notifyPermissionConfirmBtn").addEventListener("click", async () => {
@@ -2214,7 +2278,6 @@ function closeGeoPermissionModal(){
   geoPermissionModal.close();
   pendingGeoRadiusKm = null;
 }
-document.getElementById("geoPermissionCancelBtn").addEventListener("click", closeGeoPermissionModal);
 document.getElementById("geoPermissionCloseBtn").addEventListener("click", closeGeoPermissionModal);
 onModalCancel(geoPermissionModal, closeGeoPermissionModal); // Esc／返回手勢也要清掉 pendingGeoRadiusKm
 document.getElementById("geoPermissionConfirmBtn").addEventListener("click", () => {
@@ -3289,7 +3352,7 @@ document.addEventListener("visibilitychange", () => {
 const loadChartJs = createVendorScriptLoader(
   "vendor/chart.umd.min.js?v=1",
   () => !!window.Chart,
-  () => { window.Chart.defaults.font.family = '"Nunito", sans-serif'; } // Chart.js 預設用 Helvetica/Arial，不會吃頁面的 CSS 字型，這裡統一成全站的 Nunito
+  () => { window.Chart.defaults.font.family = '"Nunito",sans-serif'; } // Chart.js 預設用 Helvetica/Arial，不會吃頁面的 CSS 字型，這裡統一成全站字型（同 style.css 的 --font-ui）
 );
 
 // 區塊（距離畫面 200px 以內）第一次進入畫面才呼叫 load，之後不再觀察——Chart.js 與統計資料等真的要看到才載入。

@@ -6,6 +6,8 @@
 
 - 前端 modal 全部改成原生 `<dialog>`、課程／老師展開區塊加了 `calc-size()` 路徑、舊瀏覽器備援集中在 `common.js`：本機（Chrome）驗證過，實機與舊瀏覽器沒驗證（見下）。
 
+- 篩選頁介面調整（分店區全選與徽章、老師放大鏡搜尋、hover 與強調色變數、對話框只留右上角 ×、自製下拉的 ARIA 與鍵盤；細節 `docs/filter-page-ui.md`）：本機 Chrome 驗證過，尚未上線，iPhone 實機沒驗證。
+
 - 全專案安全檢查已跑完，修補（API 回應 `nosniff`、前端輸出跳脫、提醒 cron 單次上限、依賴更新）尚未上線驗證。
 
 ## 等外部結果
@@ -19,6 +21,7 @@
 ## 還沒驗證的項目
 
 - iPhone 實機：原生 `<dialog>` 的 modal（下載圖片預覽與長按儲存、定位與通知權限視窗、最愛編輯）、`<meta name="color-scheme">` 在 PWA 的表現。
+- iPhone 實機：搜尋框與留言框 16px 後點進去不放大頁面、老師放大鏡點了鍵盤有跳出、已選數量徽章位置、自製下拉的螢幕閱讀器唸法（VoiceOver）。
 - Chrome 上 `.collapsible` 的 `calc-size()` 展開動畫的實際流暢度（本機測試時分頁在背景，動畫沒有跑，只驗證了起訖高度）。
 - Safari 15.4 以前與 Chrome 110 以前的備援（`common.js` 相容區塊），只用模擬測過。
 - 舊 iPhone／舊 Android 上的 `load-guard.js`。

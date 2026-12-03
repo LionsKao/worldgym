@@ -94,19 +94,18 @@ function branchTerms(){
     collect(byPrefix, label.slice(0, 2), input.value);
   });
   // 「台北」「新北」「台中」「台南」「高屏」：等於按下分店區塊的「xx全選」按鈕，一個詞選起該區所有分店。
-  // 直接讀那排按鈕的 data 屬性，範圍跟按鈕完全一致（台北／新北是單一縣市，台中／台南／高屏是官方分區，
+  // 直接讀各地區裡那些按鈕的 data 屬性，範圍跟按鈕完全一致（台北／新北是單一縣市，台中／台南／高屏是官方分區，
   // 台中區含彰化南投雲林、台南區含嘉義、高屏區含高雄屏東），不另外手寫一份。
   // 這種詞標 group:true，只有同一句話沒有講到該區任何單一分店時才生效（見 matchTranscript）：
   // 「台北大安分店」「台北的大安」裡的「台北」只是修飾，不能變成全選台北。
-  const head = document.getElementById("branchSectionHead");
   const grid = document.getElementById("branchGrid");
-  if (head && grid){
-    head.querySelectorAll("[data-select-all-city]").forEach((btn) => {
+  if (grid){
+    grid.querySelectorAll("[data-select-all-city]").forEach((btn) => {
       const city = btn.dataset.selectAllCity;
       const values = [...grid.querySelectorAll('input[name="branch"]')].filter((i) => i.dataset.city === city).map((i) => i.value);
       if (values.length) terms.push({ category: "branch", value: values, term: city, group: true });
     });
-    head.querySelectorAll("[data-select-all-zone]").forEach((btn) => {
+    grid.querySelectorAll("[data-select-all-zone]").forEach((btn) => {
       const group = grid.querySelector(`.zone-group[data-zone-name="${btn.dataset.selectAllZone}"]`);
       const values = group ? [...group.querySelectorAll('input[name="branch"]')].map((i) => i.value) : [];
       if (values.length) terms.push({ category: "branch", value: values, term: btn.dataset.selectAllLabel, group: true });

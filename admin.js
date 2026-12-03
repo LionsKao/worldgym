@@ -226,7 +226,7 @@ function buildChartWindow(ad, endMonth){
 }
 
 // --- Chart.js 設定：字型跟站內一致；折線圖工廠、月份計算與配色常數在 common.js ---
-Chart.defaults.font.family = "Nunito, sans-serif";
+Chart.defaults.font.family = '"Nunito",sans-serif'; // 同 style.css 的 --font-ui
 Chart.defaults.font.weight = "600";
 
 // 曝光/點擊用雙 Y 軸（兩者量級差很多，單一座標軸會讓其中一條線貼著 0 看不出變化）

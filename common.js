@@ -79,19 +79,59 @@ function onModalCancel(dialog, closeFn){
 // root 是 .custom-select 容器，內含 .custom-select-trigger 按鈕跟 .custom-select-menu 選項列表。
 // 用 root.value（getter/setter）+ root.addEventListener("change", ...) 模擬原生 select 的介面，
 // 呼叫端程式碼幾乎不用改。root.setOptions(options, selectedValue) 用來動態換選項（廣告清單、年份/月份清單都是動態抓的）。
+// 無障礙：trigger 是 aria-haspopup="listbox" 的按鈕（aria-expanded 跟著開合），選單是 role="listbox"、選項是 role="option"
+// （aria-selected 跟著選取）。開啟時焦點移進選單（選取的那一項），方向鍵／Home／End／輸入首字移動，Enter／空白鍵選取，
+// Esc 關閉並把焦點還給 trigger，Tab 離開就關閉。名稱取自 root 的 aria-label（例如「年」），trigger 的名稱會加上目前選到的值。
+let customSelectSeq = 0;
 function enhanceCustomSelect(root){
   const trigger = root.querySelector(".custom-select-trigger");
   const label = root.querySelector(".custom-select-label");
   const menu = root.querySelector(".custom-select-menu");
 
-  function close(){ root.classList.remove("open"); }
-  function open(){ root.classList.add("open"); }
+  const name = root.getAttribute("aria-label") || "";
+  root.removeAttribute("aria-label"); // 沒有 role 的 div 不該帶名稱，改掛在 trigger 與 listbox 上
+  const menuId = (root.id || `customSelect${++customSelectSeq}`) + "-menu";
+  menu.id = menuId;
+  menu.setAttribute("role", "listbox");
+  if (name) menu.setAttribute("aria-label", name);
+  trigger.setAttribute("aria-haspopup", "listbox");
+  trigger.setAttribute("aria-controls", menuId);
+  trigger.setAttribute("aria-expanded", "false");
 
-  function selectOption(optionEl, { silent = false } = {}){
-    menu.querySelectorAll(".custom-select-option").forEach((o) => o.classList.toggle("selected", o === optionEl));
+  const getOptions = () => [...menu.querySelectorAll(".custom-select-option")];
+
+  // 選項是 HTML 寫死的或 setOptions 動態產生的都要補上角色、id 與選取狀態；trigger 的名稱也在這裡同步。
+  function sync(){
+    getOptions().forEach((o, i) => {
+      o.id = `${menuId}-opt${i}`;
+      o.setAttribute("role", "option");
+      o.tabIndex = -1;
+      o.setAttribute("aria-selected", String(o.classList.contains("selected")));
+    });
+    const text = label.textContent.trim();
+    if (name) trigger.setAttribute("aria-label", text ? `${name}：${text}` : name);
+    else trigger.removeAttribute("aria-label");
+  }
+
+  function close({ restoreFocus = false } = {}){
+    const wasOpen = root.classList.contains("open");
+    root.classList.remove("open");
+    trigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus && wasOpen) trigger.focus();
+  }
+  function open(){
+    root.classList.add("open");
+    trigger.setAttribute("aria-expanded", "true");
+    (menu.querySelector(".custom-select-option.selected") || getOptions()[0])?.focus();
+  }
+
+  // restoreFocus 只有使用者操作時才要（程式設 value 不能搶焦點）。
+  function selectOption(optionEl, { silent = false, restoreFocus = false } = {}){
+    getOptions().forEach((o) => o.classList.toggle("selected", o === optionEl));
     label.innerHTML = optionEl.innerHTML;
     root.dataset.value = optionEl.dataset.value;
-    close();
+    sync();
+    close({ restoreFocus });
     if (!silent) root.dispatchEvent(new Event("change"));
   }
 
@@ -99,9 +139,55 @@ function enhanceCustomSelect(root){
     e.stopPropagation();
     root.classList.contains("open") ? close() : open();
   });
+  trigger.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); open(); }
+  });
   menu.addEventListener("click", (e) => {
     const opt = e.target.closest(".custom-select-option");
-    if (opt) selectOption(opt);
+    if (opt) selectOption(opt, { restoreFocus: true });
+  });
+  menu.addEventListener("keydown", (e) => {
+    const opts = getOptions();
+    if (!opts.length) return;
+    const cur = Math.max(0, opts.indexOf(document.activeElement));
+    // 月份選單是 4 欄格狀：上下移一整列，左右移一格；一般直式清單 cols 是 1。
+    const style = getComputedStyle(menu);
+    const cols = style.display === "grid" ? style.gridTemplateColumns.split(" ").length : 1;
+    let next = -1;
+    switch (e.key){
+      case "ArrowDown": next = Math.min(cur + cols, opts.length - 1); break;
+      case "ArrowUp": next = Math.max(cur - cols, 0); break;
+      case "ArrowRight": next = Math.min(cur + 1, opts.length - 1); break;
+      case "ArrowLeft": next = Math.max(cur - 1, 0); break;
+      case "Home": next = 0; break;
+      case "End": next = opts.length - 1; break;
+      case "Enter": case " ":
+        e.preventDefault();
+        selectOption(opts[cur], { restoreFocus: true });
+        return;
+      case "Escape":
+        e.preventDefault();
+        close({ restoreFocus: true });
+        return;
+      case "Tab":
+        close();
+        return;
+      default:
+        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey){
+          // 輸入首字跳到下一個以它開頭的選項（年份、月份、天數這類以數字開頭的清單用得到）
+          const ch = e.key.toLowerCase();
+          const order = [...opts.slice(cur + 1), ...opts.slice(0, cur + 1)];
+          const hit = order.find((o) => o.textContent.trim().toLowerCase().startsWith(ch));
+          if (hit){ e.preventDefault(); hit.focus(); }
+        }
+        return;
+    }
+    e.preventDefault();
+    opts[next]?.focus();
+  });
+  root.addEventListener("focusout", (e) => {
+    // Tab 或點到別處讓焦點移出整個下拉就關閉；relatedTarget 是 null（點捲軸、點空白處）交給下面的 document click 處理。
+    if (e.relatedTarget && !root.contains(e.relatedTarget)) close();
   });
   document.addEventListener("click", (e) => {
     if (!root.contains(e.target)) close();
@@ -123,7 +209,10 @@ function enhanceCustomSelect(root){
       .join("");
     label.innerHTML = sel ? sel.html : "";
     root.dataset.value = sel ? sel.value : "";
+    sync();
   };
+
+  sync();
 }
 
 // --- 月份計算（折線圖的橫軸固定是「近 CHART_MONTHS 個月」，沒紀錄的月份補 0）---

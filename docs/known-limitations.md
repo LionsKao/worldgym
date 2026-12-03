@@ -50,7 +50,7 @@
 
 ## 前端與頁面
 
-- 自製下拉選單沒有鍵盤操作與 ARIA（選項是沒有 tabindex 的 div）：要做好得改選單結構與互動，而且會動到公開首頁的排行選單。
+- 篩選頁的已知取捨見 [`filter-page-ui.md`](filter-page-ui.md)：收合的地區看不到它的全選鈕、桃園與新竹沒有全選（語音整區詞的理由）、已選數量徽章對比約 3.5:1。
 - `admin.html` 內嵌 Cloudflare 帳號 ID、D1 資料庫 ID、GA 資源 ID 與 Web Analytics site tag 的連結：這些 ID 都不是憑證，repo 與靜態檔都是公開的，搬到別處沒有擋到任何人；D1 資料庫 ID 本來就寫在公開的 `wrangler.toml`。
 - 首頁四張圖表各自註冊 `window` 的 `resize` 去呼叫 `chart.resize()`，雖然 Chart.js 設了 `responsive: true`：看似多餘、刻意保留。
 - 下載圖片「轉檔」階段逾時（10 秒）後，晚到的 `canvas.toBlob` 回呼仍會觸發下載或打開 iOS 預覽視窗：手機卡到 10 秒又自己回來很罕見，而且結果是使用者得到他要的圖。

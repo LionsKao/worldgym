@@ -23,6 +23,7 @@
 | [`docs/voice-search.md`](docs/voice-search.md) | 語音搜尋 |
 | [`docs/result-page-buttons.md`](docs/result-page-buttons.md) | 結果頁底部按鈕列與下載圖片 |
 | [`docs/favorites-and-theme.md`](docs/favorites-and-theme.md) | 我的最愛的編輯、清除記憶、深色模式 |
+| [`docs/filter-page-ui.md`](docs/filter-page-ui.md) | 篩選頁：分店區全選與徽章、老師搜尋、hover／iOS 16px／強調色規則、對話框關閉方式、無障礙 |
 | [`docs/easter-eggs.md`](docs/easter-eggs.md) | 限時彩蛋與過期後的刪除清單 |
 | [`docs/branches.md`](docs/branches.md) | 分店清單與收錄原則 |
 
@@ -164,7 +165,8 @@ worker/
 - **清除記憶**分兩顆按鈕：只清 `FILTER_MEMORY_KEYS` 列的 key，或只清 `wg_favorites`；**不要 `localStorage.clear()`**（`wg_client_id`、`wg_theme` 要保留）；新增「篩選記憶」類 key 要加進 `FILTER_MEMORY_KEYS`。
 - **深色模式**：預設淺色、不跟隨系統，偏好存 `wg_theme=dark`。`--navy` 同時當底色與文字色，所以文字與邊框用 `--navy-ink`。**新增寫死的顏色（hex、rgba）要回頭看深色長怎樣；Chart.js 顏色用 `() => chartTheme().xxx`；`#loadingOverlay` 底色必須是 `var(--paper,#fff)`**。`<meta name="color-scheme">` 由 `theme-init.js` 的 `MutationObserver` 跟著 `data-theme` 同步（預設 `light`），改主題的地方不用各自處理 meta。
 - **結果頁底部按鈕列**（`docs/result-page-buttons.md`）：愛心 `#addFavoriteBtn`、返回、複製鈕 `#copyMenuBtn`。愛心變灰要用 `.gray-btn`＋`aria-disabled`，**不是 `disabled`**（才按得下去、顯示提示）；GA 事件 `copy_results`、`share_url` 名稱不能改；**下載圖片**用 html2canvas，不想出現在圖裡的元素加 `data-export-exclude`，不要在函式裡逐一列舉；iOS 的 `<a download>` 不會存檔、頁面上任何 `loading="lazy"` 圖片會讓 html2canvas 在 Safari 卡死，要實機 iPhone 驗證。
-- **Modal 一律是原生 `<dialog class="modal-overlay">`**：開用 `openModal(dialog)`、關用 `dialog.close()`（`common.js`），**不要用 `hidden` class**。`showModal()` 會讓 dialog 以外的一切 inert 並蓋在上面，所以 modal 外面的元素點不到（後台登入框的返回鈕因此放在 dialog 裡）。關閉時要清暫存狀態的 modal 用 `onModalCancel` 接 Esc／返回手勢；後台登入框是關卡，攔下 `cancel` 並在關閉後再開回來。
+- **篩選頁介面**（`docs/filter-page-ui.md`，改分店區、老師搜尋、顏色、hover 前先讀）：「xx全選」鈕在各地區裡（桃園、新竹刻意沒有）；已選數量徽章**必須 `position:absolute`**，佔寬度會讓整排膠囊位移、連點兩下點歪；`updateZoneCounts()` 掛在 `updateSubmitState()`，改勾選的路徑要經過它；老師搜尋收合一律清空並觸發 `input`；**所有 `:hover` 包在 `@media (hover:hover)`**；iOS 輸入框一律 16px；選中膠囊用 `--accent-on`；**字型維持 `"Nunito", sans-serif`，不要加明確中文字型**（字重會變輕）。
+- **對話框取消一律是右上角 ×，底部不放取消鈕**（專案決定）。**Modal 一律是原生 `<dialog class="modal-overlay">`**：開用 `openModal(dialog)`、關用 `dialog.close()`（`common.js`），**不要用 `hidden` class**。`showModal()` 會讓 dialog 以外的一切 inert 並蓋在上面，所以 modal 外面的元素點不到（後台登入框的返回鈕因此放在 dialog 裡）。關閉時要清暫存狀態的 modal 用 `onModalCancel` 接 Esc／返回手勢；後台登入框是關卡，攔下 `cancel` 並在關閉後再開回來。
 - **舊瀏覽器備援集中在 `common.js` 最前面的相容區塊**（`toSorted`、`Promise.withResolvers`、`<dialog>`）：新用的 API 若還不是 Baseline widely available，備援加在那裡，不要散在各處。
 - **課程／老師展開區塊（`.collapsible`）有兩條路**：支援 `calc-size()`（Chrome／Edge 129+）由 CSS 直接做高度動畫；其他瀏覽器走 inline `max-height` 快照（`setSectionExpanded`）。`style.css` 的 `@supports` 條件與 `script.js` 的 `COLLAPSIBLE_USES_CSS_SIZE` 必須是同一個式子；`#courseWrap` 的 id 優先權比 `.collapsible.expanded` 高，兩條路都要另外寫 `#courseWrap.expanded`。
 - **語音搜尋**（`docs/voice-search.md`，對所有人開放、沒有開關）：篩選頁**完全沒勾選任何篩選**時查詢鈕變麥克風，比對出條件後**沒有確認畫面**，直接勾選並送出。**`#filterForm` 的文字輸入按 Enter 會觸發表單送出（沒勾篩選時等於按下麥克風）**，所以搜尋老師框在 `micEligible()` 時攔下 Enter；表單新增任何文字輸入都要照辦。**SpeechRecognition 三條硬規定**：①點擊到 `recognition.start()` 之間不能有 `await`／`.then()`；②已拿到結果的 session 不要手動 `abort()`／`stop()`；③收尾先 `detachRecognitionHandlers()` 再 abort。`starting` 起就鎖住會改篩選的控制項（新增這類控制項要加進 `setVoiceRecordingLock`），**每個等待都要有上限**。iOS／iPadOS 改錄音上傳 `POST /transcribeVoice`（音檔不寫 D1／KV、不進 log，大小與額度限制見 docs，不要放寬）；`index.html` 的 `#privacyTooltip` 有「語音會離開使用者裝置」的揭露，**改變音檔處理方式要同步改這句**。
