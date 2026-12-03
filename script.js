@@ -3028,6 +3028,11 @@ document.getElementById("shareUrlBtn").addEventListener("click", () => {
 // 顯示圖片，請使用者自己長按儲存；其他瀏覽器維持原本 <a download> 的做法。
 const DOWNLOAD_IMAGE_PADDING = 15; // 圖片裡課程列四周的留白（px）
 const DOWNLOAD_IMAGE_WIDTH = 420; // 略窄於 style.css 的 @media (max-width:480px) 斷點，確保觸發手機版樣式
+// 與 fa-triangle-exclamation 同形的內嵌 SVG（Font Awesome Free 6，CC BY 4.0）。html2canvas 把 SVG 轉成圖片再畫，
+// 圖片裡讀不到外面的 currentColor 與 em，所以顏色與尺寸要由呼叫端用實際算出來的值（px、色碼）明確帶入。
+function flagIconSvg(color, sizePx, paddingRight){
+  return `<svg class="result-flag-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${sizePx}" height="${sizePx}" style="vertical-align:-0.125em;padding-right:${paddingRight}"><path fill="${color}" d="M256 32c14.2 0 27.3 7.5 34.5 19.8l216 368c7.3 12.4 7.5 27.7 .3 40.1S486.4 480 472 480H40c-14.4 0-27.7-7.7-34.8-20.1s-7-27.8 .3-40.1l216-368C228.7 39.5 241.8 32 256 32zm0 128c-13.3 0-24 10.7-24 24V296c0 13.3 10.7 24 24 24s24-10.7 24-24V184c0-13.3-10.7-24-24-24zm32 224a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z"/></svg>`;
+}
 // 共用的 vendor script 延遲載入：checkLoaded 判斷是否已經有全域變數代表載入完成；回傳的函式記住載入中的
 // promise，重複呼叫不會重複注入 <script>。失敗要清掉快取的 promise（不清掉的話失敗一次就永久卡死，要重新
 // 整理頁面才會好），也要把失敗的 <script> 節點從 DOM 移除，不留下孤兒節點。
@@ -3129,6 +3134,14 @@ downloadImageBtn.addEventListener("click", async () => {
         clonedDoc.body.style.minHeight = "0";
         // 老師名字平常是可以點的連結、用橘色提示；下載圖片不需要「可以點」的視覺提示，改成跟其他文字一樣的顏色（--ink，跟著目前主題）。
         clonedDoc.querySelectorAll(".teacher-link").forEach((el) => { el.style.color = bodyStyle.color; });
+        // 代課列的警示圖示是 Font Awesome 字型：html2canvas 在另開的複製視窗裡畫，那邊的字型偶爾還沒就緒（桌機 Chrome
+        // 會變成黃色方框，iOS 沒事），所以截圖時換成內嵌 SVG，不依賴字型載入。
+        const flagIcon = document.querySelector("#resultArea .result-flag-icon");
+        if (flagIcon){
+          const flagStyle = getComputedStyle(flagIcon);
+          const svg = flagIconSvg(flagStyle.color, parseFloat(flagStyle.fontSize) || 16, flagStyle.paddingRight);
+          clonedDoc.querySelectorAll(".result-flag-icon").forEach((el) => { el.outerHTML = svg; });
+        }
       },
       windowWidth: DOWNLOAD_IMAGE_WIDTH,
     }), 20000, "截圖");

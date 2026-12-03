@@ -55,6 +55,7 @@
 - 拿掉所有 `.sheet` 的陰影（不是只挑 `#mainFormSheet`）：html2canvas 畫不出模糊的 `box-shadow`，`.sheet` 的 `0 8px 24px rgba(0,0,0,0.08)` 會被近似成一整排由淺到深的色塊，像鬼影一樣疊在卡片邊緣和每一列中間。
 - 把複製 DOM 的 `body.style.minHeight` 設成 `"0"`：`body` 有 `min-height:100vh` 加上 flex 預設的 `align-items:stretch`，會把 `.page` 撐到跟模擬視窗一樣高，課程不多時下面會留一大片空白。
 - 把所有 `.teacher-link`（結果列表裡可以點的老師名字，平常是橘色）的顏色改成 `body` 的文字色（`--ink`，跟著目前主題）：下載圖片裡沒有「可以點」這件事。
+- 把代課列的警示圖示 `.result-flag-icon` 換成內嵌 SVG（`flagIconSvg()`）：Font Awesome 是字型，複製視窗裡字型偶爾還沒就緒，桌機 Chrome 會畫成方框。SVG 被轉成圖片再畫，讀不到 `currentColor` 與 `em`，顏色與像素尺寸要從真實畫面的圖示算出來明確帶入。**截圖範圍內新增任何 Font Awesome 圖示都有同樣風險**，要比照換成 SVG。
 
 ## iOS／Safari
 
