@@ -109,7 +109,7 @@ function enhanceCustomSelect(root){
       o.setAttribute("aria-selected", String(o.classList.contains("selected")));
     });
     const text = label.textContent.trim();
-    if (name) trigger.setAttribute("aria-label", text ? `${name}：${text}` : name);
+    if (name) trigger.setAttribute("aria-label", text ? `${text}，${name}` : name); // 畫面上看到的字放前面（語音控制說「點 2026」才找得到）
     else trigger.removeAttribute("aria-label");
   }
 
