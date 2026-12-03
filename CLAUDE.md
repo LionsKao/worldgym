@@ -147,7 +147,7 @@ worker/
 
 ### 其他子系統摘要（細節在對應 docs，改前先讀）
 
-- **推播提醒**（`docs/reminders.md`）：登記時間 30/60/90 的白名單在前端 `REMIND_MINUTES_OPTIONS`、`index.html` 的 `remindLead` radio、後端 `reminders.js` 三處要一致；**cron 發送只看 `remindAt`**；`dispatchDueReminders` 處理完每 20 筆就刪一次，**不要改回整輪送完才刪**（被平台砍掉時會重送）；前端取消與讀清單一定要檢查 `res.ok`。
+- **推播提醒**（`docs/reminders.md`）：登記時間 30/60/90 的白名單在前端 `REMIND_MINUTES_OPTIONS`、`index.html` 的 `remindLead` radio、後端 `reminders.js` 三處要一致；**cron 發送只看 `remindAt`**，單次最多 800 筆（`MAX_DISPATCH_PER_RUN`，不要拿掉 `LIMIT`）；`dispatchDueReminders` 處理完每 20 筆就刪一次，**不要改回整輪送完才刪**（被平台砍掉時會重送）；前端取消與讀清單一定要檢查 `res.ok`。
 - **台灣 IP 限制與爬蟲例外**（`docs/access-control.md`）：Pages 與 Worker 都只放行台灣 IP（`cf.country` 沒值如本機一律放行），已知爬蟲 UA 例外。**`CRAWLER_UA_PATTERN` 只有一份（`worker/src/crawlers.js`）**；UA 只決定放不放行，**不可依 UA 回傳不同內容（cloaking）**；**`index.html` 的 `google-site-verification` meta 不能刪**（Search Console 擁有權），且 `Google-Site-Verification` UA 要留在 `CRAWLER_UA_PATTERN`。
 - **伺服器端注入（SSR）**（`docs/ssr.md`）：只處理單一分店＋`room=1` 的 `/`，其餘 `context.next()`；任何失敗（D1 逾時、查不到、超過 250 筆）退回原頁，不回錯誤頁；動態 sitemap／llms.txt 失敗退回根目錄靜態檔，**靜態檔要留著**。給爬蟲的分店網址一律用 slug（`branchPageUrl()`），短代碼只留給分享網址（**短代碼＝`branches-seed.js` 陣列位置，與 `BRANCH_SLUG_ORDER` 一致、只能往後附加**）。JSON-LD **刻意只用 WebSite＋WebPage**，不輸出地址、電話、評分、Event。**暫時的診斷檔 `/sitemap-static.xml`**：維護者確認 Search Console 的 `sitemap.xml` 顯示「成功」後，連同 `_middleware.js` 的 `PUBLIC_CRAWLER_PATHS` 那一項刪掉。
 - **`/queryClasses` 防濫用**（`docs/query-api.md`）：限流與登入鎖定一律用 `ipKey`（IPv6 取前 64 位），不要用完整 `ip`；新增篩選條件要算進 `D1_PARAM_SAFETY_LIMIT`；比對白名單用 `Object.hasOwn`；前端結果快取只存記憶體、TTL 不要延長；`init()` 蓋著載入遮罩時等的每一步都要有上限（`withTimeout`）；會回 JSON 錯誤內容的端點用 `fetchJson`。

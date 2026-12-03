@@ -70,8 +70,8 @@
 - 格式與大小都通過後才扣**全站每日額度** `VOICE_DAILY_LIMIT`（2000 次，KV `voice-daily:<台灣日期>`，`takeKvQuota()` 非原子只求大致準確，超過回 429、前端顯示「操作太頻繁」，使用者仍可手動查詢；格式不對或太小的請求不耗額度）。每日額度是全站共用，被耗光時所有 iPhone 使用者的語音都會被擋到隔天（沒有通知，只有後台看得到）；用完回的也是 429，分不出兩種 429。
 - 用 `env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: base64, language: "zh", vad_filter: true, initial_prompt })`（直接用 Workers AI binding，`wrangler.toml` 的 `[ai] binding = "AI"`；音檔讀取與 base64 用 `Buffer`，`nodejs_compat` 已開）。`vad_filter` 讓純靜音回空字串。
 - **音檔只存在這次請求的記憶體，不寫 D1／KV、不進 log。** 海外爬蟲不放行（不在 `crawlers.js` 的唯讀白名單）。`wrangler dev` 本來就是 `--remote`，本機測試會消耗極少量正式帳號的 Workers AI 額度。
-- **`initial_prompt`**（`VOICE_PROMPT_PHRASE`：「以下是繁體中文的語音搜尋，內容是健身房的課程、老師和分店」）用繁體寫（Whisper 預設中文常輸出簡體，比對引擎詞彙全是繁體），**但刻意不放任何具體的分店／星期／課程**：Whisper 遇到太短、太吵的音訊常把提示語原句吐回來，而語音比對到完整條件會不經確認直接送出，提示語若是個有效查詢，被複誦就會讓使用者莫名其妙看到一組沒講過的結果。再保險一層：`stripPromptEcho()` 把回傳文字裡的整句提示語拿掉（純複誦變空字串，前端顯示「沒聽清楚」）。**調整提示語要用真人在 iPhone 上錄的音檔驗證**（Windows 的 zh-TW 語音合成偶爾有同音錯字，拼音容錯能接住）。
-- **成本**：whisper-large-v3-turbo 約 46.63 Neurons／音訊分鐘，免費額度每天 10,000 Neurons ≈ 214 分鐘；每次最多 7 秒（約 5.4 Neurons），正常使用遠低於免費額度。惡意上傳的最壞情況靠三道一起擋（token＋每 IP 每分鐘 10 次、256KB 大小上限、全站每日 2000 次），是有上限的數字。帳號是 Workers Paid，超過免費額度依用量計費、不會停掉，可在 Dashboard 設用量通知。
+- **`initial_prompt`**（`VOICE_PROMPT_PHRASE`：「以下是繁體中文的語音搜尋，內容是健身房的課程、老師和分店」）用繁體寫（Whisper 預設中文常輸出簡體，比對引擎詞彙全是繁體），**但刻意不放任何具體的分店／星期／課程**：Whisper 遇到太短、太吵的音訊常把提示語原句吐回來，而語音比對到完整條件會不經確認直接送出，提示語若是個有效查詢，被複誦就會讓使用者莫名其妙看到一組沒講過的結果。再保險一層：`stripPromptEcho()` 把回傳文字裡的整句提示語拿掉（純複誦變空字串，前端顯示「沒聽清楚」）。**調整提示語要用真人在 iPhone 上錄的音檔驗證**（桌面的語音合成偶爾有同音錯字，拼音容錯能接住）。
+- **成本**：whisper-large-v3-turbo 約 46.63 Neurons／音訊分鐘；每次最多 7 秒（約 5.4 Neurons），全站每日 2000 次的上限就是花費天花板。惡意上傳的最壞情況靠三道一起擋（token＋每 IP 每分鐘 10 次、256KB 大小上限、全站每日 2000 次）。超過內含額度依用量計費、不會停掉，可在 Dashboard 設用量通知。
 - 沒有「每 IP 每天上限」：localStorage 版本擋不到直接打 Worker 的人，不是安全控制；伺服器端每 IP 每天約 200 次是備案，要先觀察 Workers AI 用量與 GA `start_voice_search`（`engine:recorder`）有沒有 IP 在刷。全站每日額度照常擋。
 
 ## 隱私

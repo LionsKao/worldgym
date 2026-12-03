@@ -35,12 +35,15 @@
 ├── theme-init.js                        # 淺色／深色主題初始化，並讓 <meta name="color-scheme"> 跟著主題（只有 index.html 載入，必須同步載入、趕在第一次繪製前套用；同樣為了 CSP）
 ├── css-async.js                         # 非阻塞載入 Font Awesome CSS（同樣是為了 CSP；index.html、admin.html 都載入）
 ├── load-guard.js                        # 載入保險（只有 index.html 載入）：script.js 載入失敗或載入遮罩蓋太久時，在遮罩上顯示說明與「重新整理」鈕
+├── newyear-fireworks.js                 # 跨年煙火彩蛋，只在期間內動態載入（過期可刪，見 docs/easter-eggs.md）
 ├── voice-search.js                      # 語音搜尋的比對引擎（分店／課程／老師／星期／時段／教室），第一次點麥克風才動態載入
 ├── admin.html / admin.js                # 後台：登入、報表（Chart.js）、手動重抓與清除孤兒資料
 ├── vendor/chart.umd.min.js              # Chart.js（vendor 進來，不吃 CDN）
 ├── vendor/html2canvas.min.js            # html2canvas（結果頁「下載圖片」用，點了才動態載入，同樣 vendor 進來）
 ├── vendor/pinyin-pro.min.js             # 拼音轉換（語音搜尋的同音字容錯用，由 voice-search.js 非同步載入）
+├── vendor/pure-snow.css / .js           # 聖誕下雪彩蛋，只在期間內動態載入（過期可刪）
 ├── manifest.json / sw.js / icons/       # PWA 設定與 Service Worker（推播提醒用）
+├── GA_EVENTS.md                         # 前端送出的 GA4 事件清單
 ├── 403.html / 404.html / robots.txt / sitemap.xml / llms.txt   # sitemap.xml 與 llms.txt 是動態版失敗時的備援靜態檔
 ├── _headers                             # Pages 回應標頭：CSP 等安全標頭、CSS／JS／icon 的 30 天快取
 ├── functions/                           # Cloudflare Pages Functions（跟靜態站一起部署）
@@ -129,7 +132,7 @@ D1（`worldgym-schedule`）的 table，完整欄位以 [`worker/schema.sql`](wor
 要先把課表頁加到主畫面成為 PWA 才會顯示鈴鐺（`script.js` 的 `isPWAInstalled()` 判斷 `display-mode: standalone`）。流程：
 
 1. 點鈴鐺跳出小視窗，選課前 30／60／90 分鐘；前端透過 `sw.js` 註冊 Service Worker、跟瀏覽器要 Push 訂閱，連同上課資訊與選的分鐘數打 `/registerReminder` 存進 D1（後端只收這三個值，沒帶視為 30）。
-2. Worker 的 cron 每 5 分鐘掃 D1，找出快到上課時間、還沒發送的提醒。
+2. Worker 的 cron 每 5 分鐘掃 D1，找出快到上課時間、還沒發送的提醒（單次最多處理 800 筆，沒處理到的留到下一輪）。
 3. `worker/src/reminders.js` 組出推播內容（標題「課程名 老師」，內文「分店 週幾 時間」），用 VAPID 金鑰簽署後送給瀏覽器的 Push 服務；送完（不論成功、訂閱失效或失敗）就刪除該筆，不重試。
 4. 瀏覽器收到後由 `sw.js` 的 `push` 事件顯示通知；點通知會開啟登記當時的查詢頁。
 

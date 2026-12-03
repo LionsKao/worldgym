@@ -37,13 +37,15 @@
 - `branches` 資料表只寫不讀但不 DROP：每天約兩百多列寫入量很小；要移除得先部署停止寫入的程式、再對正式庫 `DROP TABLE`，順序一反舊程式每輪爬蟲都會出錯。
 - 分店超過 40 間時不把分店條件下推進 SQL：`queryClasses.js` 已有參數上限檢查，40 是有註解說明的取捨。
 - 提醒清單 `GET /myReminders?endpoint=...` 的推播 endpoint 會出現在網址（Worker 請求紀錄看得到）：endpoint 本身就是憑證，改 POST 要動前後端，紀錄只有維護者自己看得到。
-- 單次到期的提醒超過約 1000 筆（Workers 單次執行的 subrequest 上限）時，超過的會被丟掉。
+- 單次 cron 最多處理 800 筆到期提醒（`MAX_DISPATCH_PER_RUN`，Workers 單次執行的 subrequest 上限約 1000），超過的留到下一個 5 分鐘接著送，不會丟掉。`/registerReminder` 不驗證 push endpoint 是否真實存在，所以有人大量灌假提醒時，真的提醒最多被延後幾個 5 分鐘週期；要杜絕得驗證訂閱真實性，成本不划算。
 - 開課時間在凌晨 01:30 以前的課，「課前 90 分鐘」會落在前一天、登記時 `remindAt` 可能已過去：課表一般沒有這種時段。
 - 每月壓縮寫彙總表的 `INSERT OR REPLACE` 沒改成累加：現行寫法已讓兩輪同時跑變成空轉，而且寫入時間戳都是伺服器當下產生，不會有遲到的舊月份明細。
 - `cachedStats` 在快取過期瞬間會重複計算：目前流量下效益小。
 - 公開排行每次即時合併明細，不另存累加計數：要動 schema、migration、rollup，目前單條查詢夠快。
 - 廣告曝光／點擊可被灌水（只驗 adId 存在）。
 - `/scanNewBranches`、`/rollupAnalyticsManual` 兩條路由前端沒有入口：是手動維運入口。
+- **`npm audit` 在 `worker/`、`hosting/` 殘留 `ws`（miniflare 內層）的 DoS 通報**：都是 devDependency、只在本機開發跑，正式站不含；只有 `npm audit fix --force`（會把 wrangler 降到 3.x）能清掉，不做，等上游更新。
+- **git 歷史不改寫**：force push 會讓所有 clone 與編號失效，而且已被抓取的資料收不回。
 - `scrape.js`、`ssrBranch.js`、`reminders.js` 等檔案有些 export 看似多餘，是比對測試用的接縫。
 
 ## 前端與頁面
