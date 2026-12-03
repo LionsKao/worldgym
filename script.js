@@ -3030,8 +3030,9 @@ const DOWNLOAD_IMAGE_PADDING = 15; // 圖片裡課程列四周的留白（px）
 const DOWNLOAD_IMAGE_WIDTH = 420; // 略窄於 style.css 的 @media (max-width:480px) 斷點，確保觸發手機版樣式
 // 與 fa-triangle-exclamation 同形的內嵌 SVG（Font Awesome Free 6，CC BY 4.0）。html2canvas 把 SVG 轉成圖片再畫，
 // 圖片裡讀不到外面的 currentColor 與 em，所以顏色與尺寸要由呼叫端用實際算出來的值（px、色碼）明確帶入。
+// 間距要用 margin、而且不能帶 .result-flag-icon（它有 padding-right）：padding 會被算進圖片框、把三角形擠扁。
 function flagIconSvg(color, sizePx, paddingRight){
-  return `<svg class="result-flag-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${sizePx}" height="${sizePx}" style="vertical-align:-0.125em;padding-right:${paddingRight}"><path fill="${color}" d="M256 32c14.2 0 27.3 7.5 34.5 19.8l216 368c7.3 12.4 7.5 27.7 .3 40.1S486.4 480 472 480H40c-14.4 0-27.7-7.7-34.8-20.1s-7-27.8 .3-40.1l216-368C228.7 39.5 241.8 32 256 32zm0 128c-13.3 0-24 10.7-24 24V296c0 13.3 10.7 24 24 24s24-10.7 24-24V184c0-13.3-10.7-24-24-24zm32 224a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${sizePx}" height="${sizePx}" style="vertical-align:-0.125em;margin-right:${paddingRight}"><path fill="${color}" d="M256 32c14.2 0 27.3 7.5 34.5 19.8l216 368c7.3 12.4 7.5 27.7 .3 40.1S486.4 480 472 480H40c-14.4 0-27.7-7.7-34.8-20.1s-7-27.8 .3-40.1l216-368C228.7 39.5 241.8 32 256 32zm0 128c-13.3 0-24 10.7-24 24V296c0 13.3 10.7 24 24 24s24-10.7 24-24V184c0-13.3-10.7-24-24-24zm32 224a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z"/></svg>`;
 }
 // 共用的 vendor script 延遲載入：checkLoaded 判斷是否已經有全域變數代表載入完成；回傳的函式記住載入中的
 // promise，重複呼叫不會重複注入 <script>。失敗要清掉快取的 promise（不清掉的話失敗一次就永久卡死，要重新
