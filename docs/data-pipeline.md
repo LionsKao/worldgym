@@ -49,7 +49,7 @@
 - **出錯時 HTTP 狀態仍是 200**：內容是 `{"exception":"EXCEPTION","data":"","status":false}`；正常是 `status:true`。`fetchBranchSchedule` 把 `status:false`、有 `exception`、`data` 不是陣列都當失敗丟錯（`runScrape` 逐間 try/catch，該間舊資料原封不動、列進 `errors`）。**不要把錯誤回應改回當成空陣列**：那樣官網一出錯就會清空整間分店，官網整個壞掉的那一輪等於清空全站（`classes` 變 0 列，要等下一輪才恢復）。
 - 沒有課的分店（Express）是 `status:true`、`data` 為一排空物件 `{}`，這才是真的沒課、會清空那間分店。這個回應與「官網有效但那間剛好沒課」無法區分。
 - 對官網的請求（課表、sitemap）一律帶逾時 `OFFICIAL_SITE_TIMEOUT_MS`：分店是依序逐一抓的，卡住一間，後面全部都在等。
-- 排程重抓（`runScheduledScrape`）跑完會檢查結果並發 Teams 通知，條件見 CLAUDE.md「Architecture」最後一段。
+- 排程重抓（`runScheduledScrape`）跑完會檢查結果並發 Teams 通知，條件見 [`architecture.md`](architecture.md) 的 cron 時間表與 CLAUDE.md「Architecture」的爬蟲通知地雷。
 
 ## 改 schema 的方式
 

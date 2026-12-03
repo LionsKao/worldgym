@@ -26,6 +26,7 @@
 | [`docs/filter-page-ui.md`](docs/filter-page-ui.md) | 篩選頁：分店區全選與徽章、老師搜尋、hover／iOS 16px／強調色規則、對話框關閉方式、無障礙 |
 | [`docs/easter-eggs.md`](docs/easter-eggs.md) | 限時彩蛋與過期後的刪除清單 |
 | [`docs/branches.md`](docs/branches.md) | 分店清單與收錄原則 |
+| [`docs/architecture.md`](docs/architecture.md) | 完整檔案樹、五個 cron 的時間表 |
 
 ## 維護文件的規則
 
@@ -48,7 +49,7 @@ World Gym 台灣課表查詢網站。純靜態前端 + Cloudflare Worker API + D
 | 功能 | 主要檔案 | 細節見 |
 | --- | --- | --- |
 | 課表查詢（分店／課程／老師／星期／時段／教室篩選、結果頁） | `index.html`、`script.js`、`worker/src/queryClasses.js` | `docs/query-api.md` |
-| 爬蟲：每天兩次重抓官網課表寫入 D1 | `worker/src/scrape.js`、`worker/wrangler.toml` 的 cron | 「Architecture」最後一段、`docs/data-pipeline.md` |
+| 爬蟲：每天兩次重抓官網課表寫入 D1 | `worker/src/scrape.js`、`worker/wrangler.toml` 的 cron | `docs/architecture.md`、`docs/data-pipeline.md` |
 | 分店清單（只收免費團體課）、每月分店掃描通知 Teams | `worker/src/branches-seed.js`、`branches-excluded.js`、`branchScan.js`、`index.html` 的分店 pill | `docs/branches.md` |
 | 我的最愛（localStorage、長按編輯）、清除記憶、深色模式 | `script.js`、`theme-init.js`、`style.css` | `docs/favorites-and-theme.md` |
 | 結果頁底部按鈕列（愛心、複製、下載圖片） | `script.js`、`vendor/html2canvas.min.js` | `docs/result-page-buttons.md` |
@@ -102,38 +103,12 @@ cd worker && npm run test:voice                             # 改了 voice-searc
 
 ## Architecture
 
-```
-index.html / script.js / style.css   前端：課表查詢頁 + 首頁廣告橫幅 + 首頁公開排行
-common.js                            前台與後台共用工具：WORKER_BASE（API 網域，只在這裡宣告一份，script.js／admin.js 不能再宣告同名頂層 const）、
-                                     fetchJson、自製下拉、todayIso／日期計算、createLineChart、chartTheme、下拉重新整理等
-ga-init.js / theme-init.js / css-async.js / load-guard.js
-                                     因 CSP 不允許 inline script 而獨立成檔：GA4 初始化（必須同步載入）、淺色／深色主題初始化（<head> 同步載入，趕在
-                                     第一次繪製前）、非阻塞載入 Font Awesome CSS、載入保險（遮罩蓋太久或 script.js 載入失敗時顯示「重新整理」）
-voice-search.js                      語音搜尋比對引擎，第一次點麥克風才動態載入
-newyear-fireworks.js                 跨年煙火彩蛋，只在期間內動態載入；過期可刪
-manifest.json / sw.js / icons/       PWA + Service Worker。`manifest.json` 的 `short_name` 與 `index.html` 的 `apple-mobile-web-app-title`
-                                     必須維持四個字「課表查詢」（iPhone 主畫面圖示下面只放得下四個中文）
-admin.html / admin.js                後台：登入、報表（Chart.js）、手動重抓與清除孤兒資料
-vendor/                              chart.umd.min.js、html2canvas.min.js、pure-snow.*：vendor 進來不吃 CDN
-403.html / 404.html / robots.txt / llms.txt / sitemap.xml   sitemap.xml 與 llms.txt 是動態版失敗時的備援靜態檔；403.html 是海外 IP 被擋時的頁面
-GA_EVENTS.md                         前端送出的 GA4 事件清單
-_headers                             安全標頭與 CSP、Permissions-Policy、CSS／JS／icon 的 30 天快取
-functions/_middleware.js             Pages Functions：只放行台灣 IP（爬蟲 UA 例外）、擋掉非網站檔案回 404
-functions/index.js、sitemap.xml.js、llms.txt.js、_lib/   分店頁伺服器端注入、動態 sitemap／llms.txt（見 docs/ssr.md）
-docs/                                設計說明（見「文件分工」），不公開
-hosting/                             只用於本機開發（dev.mjs 啟動 wrangler 靜態伺服器），不是正式部署目標
-worker/
-  src/index.js                      路由表 ROUTES（限流、後台驗證統一處理）/ CORS / 入口 / cron scheduled()；含 POST /transcribeVoice
-  src/crawlers.js                   爬蟲 UA 清單與海外 IP 的唯讀路徑白名單（Pages 的 _middleware.js 也 import）
-  src/util.js                       共用小工具：台灣時間（nowTaiwanIso 等）、fnv1aHex、ipLimitKey、推 Teams；functions/ 也會 import
-  src/queryClasses.js、scrape.js、branchScan.js、reminders.js、analytics.js   查詢、爬蟲、每月分店掃描、推播提醒、報表合併與每月壓縮
-  src/branches-seed.js、branches-excluded.js   分店固定資料；官網有但刻意不收的分店（附理由）與預售分店
-  scripts/                          check-branches.mjs、check-versions.mjs、test-voice.mjs（案例 voice-cases.mjs、快照 voice-fixtures.json，devDependency：jsdom）
-  schema.sql                        D1 完整 schema（只能對全新資料庫執行）
-  migrations/                       針對既有正式資料庫的單張 table migration
-```
-
-前端呼叫 `worker` 的 API（`/queryClasses` 等），API 讀寫 D1（`worldgym-schedule`）。`worker/wrangler.toml` 的 `[triggers]` 有五個 cron：`*/5 * * * *` 每 5 分鐘掃描課前推播是否到期；`0 19 * * *`、`0 9 * * *`（台灣時間 03:00/17:00）各自動重抓一次全部分店（需要 Workers Paid，單次執行 subrequest 上限拉到 1000 才跑得完；跑完會檢查結果，**失敗的分店達一半以上、整輪丟例外、或全部合計寫入 0 筆課程**就發 Teams 通知，一天最多兩則，少數幾間失敗不通知——入口是 `scrape.js` 的 `runScheduledScrape`，後台手動重抓不發；爬蟲失敗時 D1 保留舊資料、網站照常運作，所以沒有這則通知就沒人會發現課表在變舊）；`0 20 1 * *`（cron 是 UTC：台灣每月 2 號 04:00）做兩件互不相關的事：把當月以前的報表明細壓縮成月度彙總並刪掉明細，以及另外清掉 `query_access_log` 90 天前的紀錄（90 天只針對這張表）；`0 21 2 * *`（台灣每月 3 號 05:00）跑分店清單掃描。也可以透過 `admin.html` 手動觸發重抓。
+前端是 `index.html`／`script.js`／`style.css`（查詢頁、廣告橫幅、公開排行）加前後台共用的 `common.js`；後台是 `admin.html`／`admin.js`；`worker/` 是 API、爬蟲與 cron（D1 `worldgym-schedule`）；`functions/` 是 Pages Functions（台灣 IP 限制、伺服器端注入）；`hosting/` 只給本機開發。**完整檔案樹與五個 cron 的時間表見 [`docs/architecture.md`](docs/architecture.md)**，改檔案結構或排程前先讀。地雷：
+- **`WORKER_BASE`（API 網域）只在 `common.js` 宣告一份**，`script.js`／`admin.js` 不能再宣告同名頂層 const。
+- `ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js` 是因 CSP 不允許 inline script 而獨立成檔；`ga-init.js` 必須同步載入，`theme-init.js` 必須在 `<head>` 同步載入（趕在第一次繪製前，才不會先閃白）。
+- `manifest.json` 的 `short_name` 與 `index.html` 的 `apple-mobile-web-app-title` **必須維持四個字「課表查詢」**（iPhone 主畫面圖示下面只放得下四個中文）。
+- `sitemap.xml`、`llms.txt` 靜態檔是動態版失敗時的備援，要留著。
+- **爬蟲每天自動跑兩次，失敗的分店達一半以上、整輪丟例外、或全部合計寫入 0 筆課程才發 Teams 通知**（入口 `scrape.js` 的 `runScheduledScrape`，後台手動重抓不發）；爬蟲失敗時 D1 保留舊資料、網站照常運作，所以沒有這則通知就沒人會發現課表在變舊。
 
 ### D1 資料表（完整定義見 worker/schema.sql）
 
@@ -169,7 +144,7 @@ worker/
 - **對話框取消一律是右上角 ×，底部不放取消鈕**（專案決定）。**Modal 一律是原生 `<dialog class="modal-overlay">`**：開用 `openModal(dialog)`、關用 `dialog.close()`（`common.js`），**不要用 `hidden` class**。`showModal()` 會讓 dialog 以外的一切 inert 並蓋在上面，所以 modal 外面的元素點不到（後台登入框的返回鈕因此放在 dialog 裡）。關閉時要清暫存狀態的 modal 用 `onModalCancel` 接 Esc／返回手勢；後台登入框是關卡，攔下 `cancel` 並在關閉後再開回來。
 - **舊瀏覽器備援集中在 `common.js` 最前面的相容區塊**（`toSorted`、`Promise.withResolvers`、`<dialog>`）：新用的 API 若還不是 Baseline widely available，備援加在那裡，不要散在各處。
 - **課程／老師展開區塊（`.collapsible`）有兩條路**：支援 `calc-size()`（Chrome／Edge 129+）由 CSS 直接做高度動畫；其他瀏覽器走 inline `max-height` 快照（`setSectionExpanded`）。`style.css` 的 `@supports` 條件與 `script.js` 的 `COLLAPSIBLE_USES_CSS_SIZE` 必須是同一個式子；`#courseWrap` 的 id 優先權比 `.collapsible.expanded` 高，兩條路都要另外寫 `#courseWrap.expanded`。
-- **語音搜尋**（`docs/voice-search.md`，對所有人開放、沒有開關）：篩選頁**完全沒勾選任何篩選**時查詢鈕變麥克風，比對出條件後**沒有確認畫面**，直接勾選並送出。**`#filterForm` 的文字輸入按 Enter 會觸發表單送出（沒勾篩選時等於按下麥克風）**，所以搜尋老師框在 `micEligible()` 時攔下 Enter；表單新增任何文字輸入都要照辦。**SpeechRecognition 三條硬規定**：①點擊到 `recognition.start()` 之間不能有 `await`／`.then()`；②已拿到結果的 session 不要手動 `abort()`／`stop()`；③收尾先 `detachRecognitionHandlers()` 再 abort。`starting` 起就鎖住會改篩選的控制項（新增這類控制項要加進 `setVoiceRecordingLock`），**每個等待都要有上限**。iOS／iPadOS 改錄音上傳 `POST /transcribeVoice`（音檔不寫 D1／KV、不進 log，大小與額度限制見 docs，不要放寬）；`index.html` 的 `#privacyTooltip` 有「語音會離開使用者裝置」的揭露，**改變音檔處理方式要同步改這句**。
+- **語音搜尋**（`docs/voice-search.md`，改前先讀；對所有人開放、沒有開關）：篩選頁**完全沒勾選任何篩選**時查詢鈕變麥克風，比對出條件後**沒有確認畫面**，直接勾選並送出。**`#filterForm` 的文字輸入按 Enter 會觸發表單送出（沒勾篩選時等於按下麥克風）**，所以搜尋老師框在 `micEligible()` 時攔下 Enter；表單新增任何文字輸入都要照辦。**SpeechRecognition 有三條硬規定**（點擊到 `start()` 之間不能有 `await`、拿到結果的 session 不要手動 `abort()`／`stop()`、收尾先 `detachRecognitionHandlers()`）與**每個等待都要有上限**，細節在 docs。`starting` 起就鎖住會改篩選的控制項（新增這類控制項要加進 `setVoiceRecordingLock`）。iOS／iPadOS 改錄音上傳 `POST /transcribeVoice`（音檔不寫 D1／KV、不進 log，限制不要放寬）；`index.html` 的 `#privacyTooltip` 有「語音會離開使用者裝置」的揭露，**改變音檔處理方式要同步改這句**。
 - **限時彩蛋**（`docs/easter-eggs.md`，**改彩蛋或過期後要刪之前先讀**）：聖誕節（12/21～12/26）、跨年煙火（12/31 00:00～1/1 02:00）。日期用台灣時間判斷、過期自動不再出現，網址加參數（`?xmas=1`、`?snow=1`、`?newyear=1`）可在期間外預覽。煙火載入有上限 `NEWYEAR_LOAD_TIMEOUT_MS`，不能拖住載入遮罩。**過期後整段刪，唯一要留的是最愛晶片的彩虹底色與紅綠斜紋樣式。**
 
 網站沒有帳號系統：「幾個人」的統計靠前端 `localStorage` 的匿名 `wg_client_id`，後端 `COUNT(DISTINCT clientId)` 估算，不對應真實身分。
