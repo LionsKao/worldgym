@@ -710,16 +710,18 @@ function initBranchGrid(){
   }
 
   // 全選鈕在各地區裡（跟地區標題、分店膠囊同一行），所以從 grid 找；桃園、新竹沒有全選（語音搜尋把每顆全選鈕當成整區詞）。
-  const cityInputs = btn => branchInputs.filter(input => input.dataset.city === btn.dataset.selectAllCity);
-  const zoneInputs = btn => [...grid.querySelector(`.zone-group[data-zone-name="${btn.dataset.selectAllZone}"]`).querySelectorAll('input[name="branch"]')];
+  // 每顆鈕管的分店清單只算一次（分店 checkbox 寫死在 HTML，不會增減），updateZoneCounts 每次勾選都會用到。
   grid.querySelectorAll("[data-select-all-city]").forEach(btn => {
     const cityName = btn.dataset.selectAllCity;
-    selectAllGroups.push({ btn, inputs: () => cityInputs(btn) });
-    btn.addEventListener("click", () => selectAllAndExpand(cityInputs(btn), cityName, ZONE_MAP[cityName] || cityName));
+    const inputs = branchInputs.filter(input => input.dataset.city === cityName);
+    selectAllGroups.push({ btn, inputs });
+    btn.addEventListener("click", () => selectAllAndExpand(inputs, cityName, ZONE_MAP[cityName] || cityName));
   });
   grid.querySelectorAll("[data-select-all-zone]").forEach(btn => {
-    selectAllGroups.push({ btn, inputs: () => zoneInputs(btn) });
-    btn.addEventListener("click", () => selectAllAndExpand(zoneInputs(btn), btn.dataset.selectAllLabel, btn.dataset.selectAllZone));
+    const zoneName = btn.dataset.selectAllZone;
+    const inputs = [...grid.querySelector(`.zone-group[data-zone-name="${zoneName}"]`).querySelectorAll('input[name="branch"]')];
+    selectAllGroups.push({ btn, inputs });
+    btn.addEventListener("click", () => selectAllAndExpand(inputs, btn.dataset.selectAllLabel, zoneName));
   });
   zoneCountGroups = [...grid.querySelectorAll(".zone-group")].map(group => {
     const toggle = zoneToggles[group.dataset.zoneName]?.toggle;
@@ -750,8 +752,7 @@ function updateZoneCounts(){
     else toggle.removeAttribute("aria-label");
   });
   selectAllGroups.forEach(({ btn, inputs }) => {
-    const list = inputs();
-    const allChecked = list.length > 0 && list.every(input => input.checked);
+    const allChecked = inputs.length > 0 && inputs.every(input => input.checked);
     btn.classList.toggle("on", allChecked);
     btn.setAttribute("aria-pressed", String(allChecked)); // 「已全選」不能只靠顏色表達
   });
@@ -811,6 +812,8 @@ document.querySelectorAll(".section-search").forEach(input => {
   // 老師搜尋的放大鏡（.search-toggle）：點了才橫向展開搜尋框；收合一律清空文字並觸發 input，名單恢復完整，不會留下看不見的篩選。
   const searchWrap = input.closest(".search-wrap");
   const toggleBtn = searchWrap?.querySelector(".search-toggle");
+  // × 的名稱：展開但還沒打字時它的作用是收合，其餘是清除
+  const syncClearLabel = () => clearBtn?.setAttribute("aria-label", searchWrap.classList.contains("open") && input.value === "" ? "收合搜尋" : "清除搜尋");
   function setSearchOpen(open){
     if (!toggleBtn || searchWrap.classList.contains("open") === open) return;
     if (!open && input.value !== ""){
@@ -819,7 +822,7 @@ document.querySelectorAll(".section-search").forEach(input => {
     }
     searchWrap.classList.toggle("open", open);
     toggleBtn.setAttribute("aria-expanded", String(open));
-    clearBtn?.setAttribute("aria-label", open ? "收合搜尋" : "清除搜尋");
+    syncClearLabel();
   }
   searchWrap?.addEventListener("wg-search-close", () => setSearchOpen(false));
   toggleBtn?.addEventListener("click", () => {
@@ -844,10 +847,7 @@ document.querySelectorAll(".section-search").forEach(input => {
     input.dispatchEvent(new Event("input"));
     input.focus();
   });
-  // 展開但還沒打字時，× 的提示改成「收合」
-  if (toggleBtn) input.addEventListener("input", () => {
-    clearBtn?.setAttribute("aria-label", input.value === "" ? "收合搜尋" : "清除搜尋");
-  });
+  if (toggleBtn) input.addEventListener("input", syncClearLabel);
 });
 
 document.querySelectorAll(".more-btn").forEach(btn => {
