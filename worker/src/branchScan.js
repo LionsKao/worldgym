@@ -1,6 +1,6 @@
 import BRANCHES from "./branches-seed.js";
 import { EXCLUDED_BRANCHES, EXPECTED_MISSING_FROM_SITEMAP } from "./branches-excluded.js";
-import { SCRAPER_USER_AGENT, OFFICIAL_SITE_TIMEOUT_MS, postTeamsCard } from "./util.js";
+import { SCRAPER_USER_AGENT, OFFICIAL_SITE_TIMEOUT_MS, sendTeamsAlert } from "./util.js";
 
 // 官網分店清單的 AJAX（qryBranchMark，branches-seed.js 開頭有說明）擋在 Cloudflare bot 防護後面，
 // 伺服器端要不到，改成拿 sitemap.xml 比對 find-a-club/{slug} 網址。sitemap 更新可能會比新分店上線
@@ -20,7 +20,6 @@ async function fetchSitemapSlugs() {
 }
 
 async function notifyTeams(env, added, removed) {
-  if (!env.TEAMS_WEBHOOK_URL) return;
   const body = [
     { type: "TextBlock", text: "課表查詢網站：分店清單月度掃描發現差異", weight: "bolder", wrap: true },
   ];
@@ -31,10 +30,7 @@ async function notifyTeams(env, added, removed) {
   if (removed.length) {
     body.push({ type: "TextBlock", text: `❓ branches-seed.js 有、官網 sitemap 沒有（可能已下架，也可能只是 sitemap 還沒收錄）：\n${removed.join("、")}`, wrap: true });
   }
-  const teamsRes = await postTeamsCard(env, body);
-  if (!teamsRes.ok) {
-    console.error("branch scan Teams webhook responded with error", teamsRes.status, await teamsRes.text());
-  }
+  await sendTeamsAlert(env, body, "branch scan");
 }
 
 // 每月排程用：跟官網 sitemap 比對出新增/疑似下架的分店 slug，有差異才發 Teams 通知，沒有差異就靜靜結束。

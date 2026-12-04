@@ -1,4 +1,7 @@
 import { todayIsoTaipei, addDaysIso } from "./util.js";
+import BRANCHES from "./branches-seed.js";
+
+const KNOWN_BRANCH_SLUGS = new Set(BRANCHES.map((b) => b.slug));
 
 // 近窗（正常班）是今天到 +NORMAL_DAYS_AHEAD 天；functions/_lib/scheduleBranches.js 也用這個值
 // 判斷「現在有沒有團體課表」，所以有 export，不要在別處再寫一份。
@@ -28,7 +31,15 @@ const TIME_SLOT_HOURS = {
 
 function sanitizeStringArray(value, maxLen) {
   if (!Array.isArray(value)) return [];
-  return value.filter((v) => typeof v === "string" && v.length > 0 && v.length < 200).slice(0, maxLen);
+  const out = [];
+  const seen = new Set();
+  for (const v of value) {
+    if (typeof v !== "string" || v.length === 0 || v.length >= 200 || seen.has(v)) continue;
+    seen.add(v);
+    out.push(v);
+    if (out.length >= maxLen) break;
+  }
+  return out;
 }
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -78,7 +89,13 @@ function inClause(column, values, params) {
 const BRANCH_PUSHDOWN_LIMIT = 40;
 const D1_PARAM_SAFETY_LIMIT = 95; // D1 上限是 100，留一點餘裕避免卡在邊界
 async function queryClasses(db, rawState) {
-  const branch = sanitizeStringArray(rawState.branch, BRANCH_LIMIT);
+  const rawBranch = sanitizeStringArray(rawState.branch, BRANCH_LIMIT);
+  const branch = rawBranch.filter((v) => KNOWN_BRANCH_SLUGS.has(v));
+  // 呼叫端有指定分店但全數不在合法清單內：結果必為空，直接回空陣列，
+  // 避免 branch 變空陣列而被當成「不限分店、撈全站課表」或用假值繞過 BRANCH_PUSHDOWN_LIMIT。
+  if (rawBranch.length > 0 && branch.length === 0) {
+    return { rows: [], fetchedCount: 0, displayedCount: 0, oldestScrapedAt: null };
+  }
   const course = sanitizeStringArray(rawState.course, IN_LIMIT);
   const teacher = sanitizeStringArray(rawState.teacher, IN_LIMIT);
   const room = sanitizeStringArray(rawState.room, 2).filter((v) => ROOM_VALUES.has(v));

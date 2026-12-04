@@ -27,29 +27,29 @@ const ASSET_PATTERN = /^[\w./-]+\.(?:js|css|png|svg|ico)(?:\?.*)?$/;
 const EXEMPT = new Set(["favicon.ico"]);
 
 // 每種引用檔各自用最窄的規則抓出「引用了哪些本站資源」，避免把註解或其他字串誤抓進來。
+const pickHtmlAttr = (t) => [...t.matchAll(/\b(?:src|href|content)="([^"]*)"/g)].map((m) => m[1]);
+// createVendorScriptLoader("vendor/xxx.js?v=1", ...) 是字面字串參數、不是 script.src=/link.href= 賦值，
+// 原本這支腳本抓不到（chart.umd.min.js／html2canvas.min.js／voice-search.js／pinyin-pro.min.js 都是這樣載入的），
+// 版號改了忘記加也不會被抓出來——補上第二個分支一起抓，兩個分支各自的 capture group 用 ?? 接起來。
+const pickJsAsset = (t) => [...t.matchAll(/(?:script\.src|link\.href)\s*=\s*"([^"]*)"|createVendorScriptLoader\(\s*"([^"]*)"/g)].map((m) => m[1] ?? m[2]);
 const SOURCES = [
-  { file: "index.html", pick: (t) => [...t.matchAll(/\b(?:src|href|content)="([^"]*)"/g)].map((m) => m[1]) },
-  { file: "admin.html", pick: (t) => [...t.matchAll(/\b(?:src|href|content)="([^"]*)"/g)].map((m) => m[1]) },
-  { file: "403.html", pick: (t) => [...t.matchAll(/\b(?:src|href|content)="([^"]*)"/g)].map((m) => m[1]) },
-  { file: "404.html", pick: (t) => [...t.matchAll(/\b(?:src|href|content)="([^"]*)"/g)].map((m) => m[1]) },
+  { file: "index.html", pick: pickHtmlAttr },
+  { file: "admin.html", pick: pickHtmlAttr },
+  { file: "403.html", pick: pickHtmlAttr },
+  { file: "404.html", pick: pickHtmlAttr },
   { file: "manifest.json", pick: (t) => [...t.matchAll(/"src"\s*:\s*"([^"]*)"/g)].map((m) => m[1]) },
   { file: "sw.js", pick: (t) => [...t.matchAll(/\b(?:icon|badge)\s*:\s*"([^"]*)"/g)].map((m) => m[1]) },
-  // createVendorScriptLoader("vendor/xxx.js?v=1", ...) 是字面字串參數、不是 script.src=/link.href= 賦值，
-  // 原本這支腳本抓不到（chart.umd.min.js／html2canvas.min.js／voice-search.js 都是這樣載入的），
-  // 版號改了忘記加也不會被抓出來——補上第二個分支一起抓，兩個分支各自的 capture group 用 ?? 接起來。
-  { file: "script.js", pick: (t) => [...t.matchAll(/(?:script\.src|link\.href)\s*=\s*"([^"]*)"|createVendorScriptLoader\(\s*"([^"]*)"/g)].map((m) => m[1] ?? m[2]) },
+  { file: "script.js", pick: pickJsAsset },
+  { file: "voice-search.js", pick: pickJsAsset },
 ];
 
 const errors = [];
 const readWorking = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
-const readBase = (ref, rel) => {
-  try { return execFileSync("git", ["show", `${ref}:${rel}`], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }); }
-  catch { return null; }
-};
 const readBaseBuffer = (ref, rel) => {
   try { return execFileSync("git", ["show", `${ref}:${rel}`], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }); }
   catch { return null; }
 };
+const readBase = (ref, rel) => readBaseBuffer(ref, rel)?.toString("utf8") ?? null;
 // 比內容時忽略換行差異（工作目錄是 CRLF、git 裡存 LF）。
 const hashOf = (buf) => crypto.createHash("sha1").update(Buffer.from(buf.toString("binary").replace(/\r\n/g, "\n"), "binary")).digest("hex");
 

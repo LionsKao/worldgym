@@ -27,7 +27,7 @@
 <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous">
 <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous"></noscript>
 <script src="css-async.js?v=1"></script>
-<link rel="stylesheet" href="style.css?v=157">
+<link rel="stylesheet" href="style.css?v=158">
 <style>
   .admin-link-row{ display:flex; gap:6px; flex-wrap:wrap; margin-top:14px; }
   .admin-link-btn{
@@ -67,6 +67,9 @@
     width:100%; box-sizing:border-box; font-size:12.5px; padding:10px 16px;
     border:1.5px solid var(--line); border-radius:999px; background:var(--paper);
     font-family:inherit; font-weight:600; text-align:center;
+  }
+  @supports (-webkit-touch-callout:none){
+    .login-input{ font-size:16px; }
   }
   #adminLoginBtnWrap{ display:block; width:100%; }
   #adminLoginBackBtnWrap{ z-index:1500; }
@@ -266,7 +269,7 @@
 </dialog>
 
 <script src="vendor/chart.umd.min.js?v=1"></script>
-<script src="common.js?v=13"></script>
-<script src="admin.js?v=53"></script>
+<script src="common.js?v=14"></script>
+<script src="admin.js?v=54"></script>
 </body>
 </html>

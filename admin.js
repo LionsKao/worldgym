@@ -50,10 +50,10 @@ const passwordInput = document.getElementById("adminPasswordInput");
 const loginError = document.getElementById("adminLoginError");
 
 function showAdminPage(){
-  loginOverlay.close();
   adminLoginBackBtnWrap.classList.add("hidden");
   adminPage.classList.remove("hidden");
   adminBackBtnWrap.classList.remove("hidden");
+  loginOverlay.close();
 }
 // 登入框是進後台的關卡，不能讓 Esc／返回手勢關掉：攔下 cancel；有些瀏覽器連按 Esc 還是會關，
 // 所以關掉後後台還沒顯示（還沒登入）就再開回來。登入成功時 showAdminPage 先顯示後台再關，close 事件觸發時不會誤開。
@@ -109,27 +109,28 @@ async function logoutAndLeave(){
   window.location.href = "index.html";
 }
 
-// 密碼錯誤的提示用 tooltip 顯示在登入按鈕上方，顯示一陣子後自動消失，消失時順便清掉使用者打的字，
-// 讓使用者不用自己手動清空重打。
-function showLoginError(text){
+// 密碼錯誤的提示用 tooltip 顯示在登入按鈕上方，同時立刻清空密碼讓使用者可直接重打（不在計時器到期時才清，
+// 免得使用者已經重打到一半被清掉）。
+function showLoginError(text, { clearInput = true } = {}){
   if (loginErrorTimer) clearTimeout(loginErrorTimer);
   loginError.textContent = text;
   loginError.classList.add("visible");
-  loginErrorTimer = setTimeout(() => {
-    hideLoginError();
-    passwordInput.value = "";
-    passwordInput.focus();
-  }, 1600);
+  if (clearInput) passwordInput.value = "";
+  passwordInput.focus();
+  loginErrorTimer = setTimeout(hideLoginError, 1600);
 }
 function hideLoginError(){
   if (loginErrorTimer){ clearTimeout(loginErrorTimer); loginErrorTimer = null; }
   loginError.classList.remove("visible");
 }
 
+let loginSubmitting = false;
 async function attemptLogin(){
+  if (loginSubmitting) return;
   const token = passwordInput.value;
-  if (!token){ showLoginError("沒有輸入密碼"); return; }
+  if (!token){ showLoginError("沒有輸入密碼", { clearInput: false }); return; }
   hideLoginError();
+  loginSubmitting = true;
   try{
     const result = await verifyToken(token);
     if (result?.sessionToken){
@@ -140,15 +141,18 @@ async function attemptLogin(){
       showLoginError("密碼錯誤");
     } else {
       // verifyToken 回 null：被流量限制（429）、伺服器暫時出錯（5xx）或回應格式不對，不是密碼錯，別讓人以為要重打。
-      showLoginError("伺服器暫時無法驗證，請稍後再試");
+      showLoginError("伺服器暫時無法驗證，請稍後再試", { clearInput: false });
     }
   } catch(e){
     console.error(e);
-    showLoginError("連線失敗，請稍後再試");
+    showLoginError("連線失敗，請稍後再試", { clearInput: false });
+  } finally {
+    loginSubmitting = false;
   }
 }
 
-// 登入只靠密碼欄按 Enter（沒有登入按鈕）。
+// 登入只靠密碼欄按 Enter（沒有登入按鈕）；重新開始打字時收起錯誤提示。
+passwordInput.addEventListener("input", hideLoginError);
 passwordInput.addEventListener("keydown", (e) => { if (e.key === "Enter") attemptLogin(); });
 const adminBackBtn = document.getElementById("adminBackBtn");
 const adminBackTooltip = document.getElementById("adminBackTooltip");
@@ -208,7 +212,7 @@ function renderAdStatsDetail(adId){
   showAdChart(ad || null);
 }
 
-// --- 廣告曝光/點擊折線圖：近 6 個月，最右邊固定是「這個月」，左右箭頭切換月份視窗 ---
+// --- 廣告曝光/點擊折線圖：近 12 個月（CHART_MONTHS），最右邊固定是「這個月」，左右箭頭切換月份視窗 ---
 const adChartPrevBtn = document.getElementById("adChartPrevBtn");
 const adChartNextBtn = document.getElementById("adChartNextBtn");
 const adChartViewport = document.getElementById("adChartViewport");

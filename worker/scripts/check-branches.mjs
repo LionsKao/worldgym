@@ -32,7 +32,7 @@ const warnings = [];
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const fmt = (list, max = 8) => (list.length > max ? `${list.slice(0, max).join("、")} …共 ${list.length} 個` : list.join("、"));
 const dupes = (list) => [...new Set(list.filter((v, i) => list.indexOf(v) !== i))];
-const diff = (a, b) => a.filter((x) => !new Set(b).has(x));
+const diff = (a, b) => { const set = new Set(b); return a.filter((x) => !set.has(x)); };
 
 // 兩份清單要「完全同一個順序」：回報長度不同、缺哪些、第一個位置不同的是哪兩個。
 function checkSameOrder(nameA, listA, nameB, listB) {

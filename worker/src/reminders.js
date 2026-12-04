@@ -1,5 +1,5 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
-import { nowTaiwanIso, taiwanClock, taiwanIso, taiwanIsoOf, fnv1aHex } from "./util.js";
+import { nowTaiwanIso, taiwanClock, taiwanIso, taiwanIsoOf, todayIsoTaipei, addDaysIso, fnv1aHex } from "./util.js";
 
 // 課表通知:上課前推播一次,單次通知,不做每週訂閱式的長期追蹤。提前幾分鐘由使用者從這份白名單選,
 // 沒帶就用預設值。前端的選項（index.html 的 remindLead）要跟這份一致。
@@ -7,8 +7,14 @@ const REMIND_MINUTES_OPTIONS = [30, 60, 90];
 const DEFAULT_REMIND_MINUTES = 30;
 // scheduled() 的 cron 間隔是 5 分鐘(見 wrangler.toml [triggers]),掃描時抓「即將在這個視窗內到期」的通知。
 const DISPATCH_WINDOW_MINUTES = 5;
-// 對推播服務的單次請求逾時：一筆一筆依序送，某個推播服務卡住不能讓後面的全部等著。
+// 對推播服務的單次請求逾時：搭配小併發池，單一慢速推播端點不會拖垮整批。
 const PUSH_TIMEOUT_MS = 10000;
+const PUSH_CONCURRENCY = 8;
+// 單次代課提醒允許的日期範圍（今天到 +15 天，涵蓋遠期代課視窗並避免任意塞遠未來日期）。
+const MAX_CLASS_DATE_DAYS_AHEAD = 15;
+// 單一推播訂閱最多可同時保留的未發送提醒筆數：遠高於正常使用者一兩週內所需，
+// 同時防止單一假 endpoint 灌進數千筆提醒、放大 GET /myReminders 讀取或塞爆尖峰推播佇列。
+const MAX_REMINDERS_PER_ENDPOINT = 50;
 // 送完的提醒每累積這麼多筆就先刪一次，不等整輪送完才一次刪：執行到一半被平台砍掉（時間、CPU 上限）時，
 // 已經送出的提醒才不會留在資料庫，被下一個 5 分鐘再送一次。
 const DELETE_CHUNK_SIZE = 20;
@@ -19,11 +25,34 @@ const MAX_DISPATCH_PER_RUN = 800;
 
 const WEEKDAY_LABEL = { 1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "日" };
 
-// 同一個 subscription 對同一堂固定班表(分店+星期+時間+課程+老師)重複登記要收斂成同一筆,
-// 所以 id 由這些欄位決定,不含 pushSubscription 內容本身。
-function buildReminderId(subscriptionEndpoint, branchSlug, dayOfWeek, startTime, className, teacherName) {
-  const seed = [subscriptionEndpoint, branchSlug, dayOfWeek, startTime, className, teacherName].join("|");
-  return `rem_${fnv1aHex(seed)}`;
+// 同一個 subscription 對同一堂課重複登記要收斂成同一筆，所以 id 由這些欄位決定。
+// 代課列有指定 classDate（YYYY-MM-DD）時一併納入，避免跟近週同時間的固定班撞 id。
+function buildReminderId(subscriptionEndpoint, branchSlug, dayOfWeek, startTime, className, teacherName, classDate = "") {
+  const parts = [subscriptionEndpoint, branchSlug, dayOfWeek, startTime, className, teacherName];
+  if (classDate) parts.push(classDate);
+  return `rem_${fnv1aHex(parts.join("|"))}`;
+}
+
+// 針對有指定日期的代課列（YYYY-MM-DD），直接用該日期算出 classAt / remindAt，
+// 避免套用 computeNextOccurrence 被提早整整一週提醒。
+function computeOccurrenceForDate(classDate, startTime, remindMinutes = DEFAULT_REMIND_MINUTES) {
+  const [y, m, d] = classDate.split("-").map(Number);
+  const startHour = parseInt(startTime.slice(0, 2), 10) || 0;
+  const startMinute = parseInt(startTime.slice(2, 4), 10) || 0;
+  const classMs = Date.UTC(y, m - 1, d, startHour, startMinute);
+  const classAt = taiwanIsoOf(classMs);
+  if (classAt.slice(0, 10) !== classDate) {
+    throw Object.assign(new Error("invalid classDate"), { code: "invalid_class_date" });
+  }
+  const today = todayIsoTaipei();
+  if (classDate < today || classDate > addDaysIso(today, MAX_CLASS_DATE_DAYS_AHEAD)) {
+    throw Object.assign(new Error("classDate out of range"), { code: "invalid_class_date" });
+  }
+  const remindAt = taiwanIsoOf(classMs - remindMinutes * 60000);
+  if (remindAt <= nowTaiwanIso()) {
+    throw Object.assign(new Error("remind time already passed"), { code: "remind_time_passed" });
+  }
+  return { classAt, remindAt };
 }
 
 // 找出「下一次符合 dayOfWeek/startTime 的上課時間」:今天符合但「課前提醒時間」已過就跳到下週同一天，
@@ -50,7 +79,7 @@ function computeNextOccurrence(dayOfWeek, startTime, remindMinutes = DEFAULT_REM
 // 打點失敗不能連帶讓登記提醒本身也失敗。
 function trackReminderAdd(db, ctx) {
   ctx.waitUntil(
-    db.prepare("INSERT INTO reminder_add_events (createdAt) VALUES (?)").bind(nowTaiwanIso()).run()
+    db.prepare("INSERT INTO reminder_add_events (createdAt) VALUES (?)").bind(nowTaiwanIso()).run().catch((e) => console.error("reminder_add_events 寫入失敗", e))
   );
 }
 
@@ -75,14 +104,25 @@ function isAllowedPushEndpoint(endpoint) {
 }
 
 async function registerReminder(db, params, ctx) {
-  const { branchSlug, branchName, className, teacherName, roomName, dayOfWeek, startTime, pushSubscription, clickUrl } = params;
+  const { branchSlug, branchName, className, teacherName, roomName, dayOfWeek, startTime, pushSubscription, clickUrl, classDate } = params;
   const remindMinutes = params.remindMinutes ?? DEFAULT_REMIND_MINUTES;
   const subscriptionEndpoint = pushSubscription?.endpoint || "";
   if (!subscriptionEndpoint) throw new Error("missing push subscription endpoint");
   if (!REMIND_MINUTES_OPTIONS.includes(remindMinutes)) throw new Error("invalid remindMinutes");
 
-  const { classAt, remindAt } = computeNextOccurrence(dayOfWeek, startTime, remindMinutes);
-  const id = buildReminderId(subscriptionEndpoint, branchSlug, dayOfWeek, startTime, className, teacherName);
+  const { classAt, remindAt } = classDate
+    ? computeOccurrenceForDate(classDate, startTime, remindMinutes)
+    : computeNextOccurrence(dayOfWeek, startTime, remindMinutes);
+  const id = buildReminderId(subscriptionEndpoint, branchSlug, dayOfWeek, startTime, className, teacherName, classDate || "");
+
+  // 覆蓋同一堂課（同 id）不受上限影響，新增不同課時檢查該訂閱目前未發送筆數。
+  const countRow = await db
+    .prepare("SELECT COUNT(*) AS cnt FROM reminders WHERE subscriptionEndpoint = ? AND sent = 0 AND id != ?")
+    .bind(subscriptionEndpoint, id)
+    .first();
+  if ((countRow?.cnt || 0) >= MAX_REMINDERS_PER_ENDPOINT) {
+    throw Object.assign(new Error("reminder limit reached"), { code: "reminder_limit_reached" });
+  }
 
   await db
     .prepare(
@@ -119,7 +159,7 @@ async function registerReminder(db, params, ctx) {
 async function cancelReminder(db, params) {
   const { subscriptionEndpoint } = params;
   // 帶 id 就直接用；沒帶就用跟登記時相同的欄位重算出同一個 id。
-  const id = params.id || buildReminderId(subscriptionEndpoint, params.branchSlug, params.dayOfWeek, params.startTime, params.className, params.teacherName);
+  const id = params.id || buildReminderId(subscriptionEndpoint, params.branchSlug, params.dayOfWeek, params.startTime, params.className, params.teacherName, params.classDate || "");
   const res = await db.prepare("DELETE FROM reminders WHERE id = ? AND subscriptionEndpoint = ?")
     .bind(id, subscriptionEndpoint)
     .run();
@@ -130,9 +170,9 @@ async function listReminders(db, subscriptionEndpoint) {
   const { results } = await db
     .prepare(
       `SELECT id, branchSlug, branchName, className, teacherName, roomName, dayOfWeek, startTime, classAt, remindAt, remindMinutes
-       FROM reminders WHERE subscriptionEndpoint = ? AND sent = 0 ORDER BY classAt`
+       FROM reminders WHERE subscriptionEndpoint = ? AND sent = 0 ORDER BY classAt LIMIT ?`
     )
-    .bind(subscriptionEndpoint)
+    .bind(subscriptionEndpoint, MAX_REMINDERS_PER_ENDPOINT)
     .all();
   return results;
 }
@@ -157,44 +197,54 @@ async function dispatchDueReminders(db, env) {
   let dispatched = 0;
   const doneIds = [];
   // 處理完（成功、失效、失敗、被白名單擋掉、課已開始都一樣）的提醒就刪掉，分批刪。
+  // db.batch 成功後才把已刪掉的 id 移出 doneIds；若單批 D1 瞬斷，保留 id 供後續 flush 重試且不中斷剩餘推播。
   async function flushDone() {
-    const ids = doneIds.splice(0);
-    if (ids.length === 0) return;
-    await db.batch(ids.map((id) => db.prepare("DELETE FROM reminders WHERE id = ?").bind(id)));
+    if (doneIds.length === 0) return;
+    const ids = doneIds.slice();
+    try {
+      await db.batch(ids.map((id) => db.prepare("DELETE FROM reminders WHERE id = ?").bind(id)));
+      doneIds.splice(0, ids.length);
+    } catch (err) {
+      console.error("[reminders] delete batch failed", ids.length, err.message);
+    }
+  }
+
+  async function sendOne(r) {
+    try {
+      // 課已經開始了（例如排程停擺一陣子、之後才補跑）就不用再送「課前提醒」，直接丟掉。
+      // classAt 跟 now 都是台灣時間字串（同一種格式），可以直接比大小。
+      if (r.classAt < now) {
+        console.error("[reminders] class already started, dropped", r.id);
+        return;
+      }
+      const subscription = JSON.parse(r.pushSubscription);
+      // 登記時已檢查過，這裡再擋一次，以防白名單上線前就已經存在的資料。
+      if (!isAllowedPushEndpoint(subscription.endpoint)) {
+        console.error("[reminders] endpoint not allowed, dropped", r.id);
+        return;
+      }
+      const title = `${r.className} ${r.teacherName}`;
+      const body = `${r.branchName} 週${WEEKDAY_LABEL[r.dayOfWeek]} ${formatHHmm(r.startTime)}`;
+      const message = { data: JSON.stringify({ title, body, url: r.clickUrl || "/" }), options: { ttl: 3600 } };
+      const payload = await buildPushPayload(message, subscription, vapid);
+      const res = await fetch(subscription.endpoint, { ...payload, signal: AbortSignal.timeout(PUSH_TIMEOUT_MS) });
+      if (!res.ok) {
+        console.error("[reminders] push endpoint responded", res.status, r.id);
+      } else {
+        dispatched++;
+      }
+    } catch (err) {
+      console.error("[reminders] push failed", r.id, err.message);
+    } finally {
+      doneIds.push(r.id);
+    }
   }
 
   try {
-    for (const r of results) {
-      try {
-        // 課已經開始了（例如排程停擺一陣子、之後才補跑）就不用再送「課前提醒」，直接丟掉。
-        // classAt 跟 now 都是台灣時間字串（同一種格式），可以直接比大小。
-        if (r.classAt < now) {
-          console.error("[reminders] class already started, dropped", r.id);
-          continue;
-        }
-        const subscription = JSON.parse(r.pushSubscription);
-        // 登記時已檢查過，這裡再擋一次，以防白名單上線前就已經存在的資料。
-        if (!isAllowedPushEndpoint(subscription.endpoint)) {
-          console.error("[reminders] endpoint not allowed, dropped", r.id);
-          continue;
-        }
-        const title = `${r.className} ${r.teacherName}`;
-        const body = `${r.branchName} 週${WEEKDAY_LABEL[r.dayOfWeek]} ${formatHHmm(r.startTime)}`;
-        const message = { data: JSON.stringify({ title, body, url: r.clickUrl || "/" }), options: { ttl: 3600 } };
-        const payload = await buildPushPayload(message, subscription, vapid);
-        const res = await fetch(subscription.endpoint, { ...payload, signal: AbortSignal.timeout(PUSH_TIMEOUT_MS) });
-        if (!res.ok) {
-          console.error("[reminders] push endpoint responded", res.status, r.id);
-        } else {
-          dispatched++;
-        }
-      } catch (err) {
-        console.error("[reminders] push failed", r.id, err.message);
-      } finally {
-        // continue 也會經過這裡，所以「是否該分批刪」放在這裡判斷，不放在迴圈最後。
-        doneIds.push(r.id);
-        if (doneIds.length >= DELETE_CHUNK_SIZE) await flushDone();
-      }
+    // 以小併發批處理：避免少數慢速推播端點卡住整批，同時維持每 DELETE_CHUNK_SIZE 筆分批刪除。
+    for (let i = 0; i < results.length; i += PUSH_CONCURRENCY) {
+      await Promise.all(results.slice(i, i + PUSH_CONCURRENCY).map(sendOne));
+      if (doneIds.length >= DELETE_CHUNK_SIZE) await flushDone();
     }
   } finally {
     await flushDone();

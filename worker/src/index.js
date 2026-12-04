@@ -6,7 +6,7 @@ import { monthlyNameRanking, availableYears, monthlySearchTrend, favoriteStatsCo
 import { scanForNewBranches } from "./branchScan.js";
 import BRANCHES from "./branches-seed.js";
 import { isRequestAllowed } from "./crawlers.js";
-import { nowTaiwanIso, taiwanMonthKey, taiwanIso, postTeamsCard, todayIsoTaipei, ipLimitKey } from "./util.js";
+import { nowTaiwanIso, taiwanMonthKey, taiwanIso, postTeamsCard, sendTeamsAlert, todayIsoTaipei, addDaysIso, ipLimitKey } from "./util.js";
 import { Buffer } from "node:buffer"; // 語音搜尋：讀取音檔與轉 base64（wrangler.toml 已開 nodejs_compat）
 
 // 網站是跨網域被呼叫，所以要自己開白名單。
@@ -87,7 +87,7 @@ async function cachedStats(key, compute) {
 async function takeKvQuota(env, ctx, key, limit, ttlSeconds) {
   const current = parseInt((await env.QUERY_RATE_LIMIT.get(key)) || "0", 10);
   if (current >= limit) return false;
-  ctx.waitUntil(env.QUERY_RATE_LIMIT.put(key, String(current + 1), { expirationTtl: ttlSeconds }));
+  ctx.waitUntil(env.QUERY_RATE_LIMIT.put(key, String(current + 1), { expirationTtl: ttlSeconds }).catch((e) => console.error("KV quota put 失敗", key, e)));
   return true;
 }
 // 全站每日額度（留言、語音轉錄各一個）：台灣日期當 key，TTL 兩天讓它自己過期。name 是 key 前綴（message、voice）。
@@ -106,7 +106,7 @@ function logQueryAccess(env, ctx, endpoint, ip, userAgent, rateLimited) {
   ctx.waitUntil(
     env.DB.prepare(
       "INSERT INTO query_access_log (endpoint, ip, userAgent, rateLimited, createdAt) VALUES (?, ?, ?, ?, ?)"
-    ).bind(endpoint, ip, userAgent, rateLimited ? 1 : 0, nowTaiwanIso()).run()
+    ).bind(endpoint, ip, userAgent, rateLimited ? 1 : 0, nowTaiwanIso()).run().catch((e) => console.error("query_access_log 寫入失敗", e))
   );
 }
 
@@ -143,18 +143,20 @@ function base64urlToBytes(str) {
   const b64 = str.replace(/-/g, "+").replace(/_/g, "/").padEnd(str.length + (4 - str.length % 4) % 4, "=");
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
-// 簽名 token（查詢 token 與後台 session token 共用）：payload 只放 exp，格式是 base64url(payload).base64url(HMAC-SHA256)。
+// 簽名 token（查詢 token 與後台 session token 共用）：格式是 base64url(payload).base64url(HMAC-SHA256)。
 // 兩種 token 只差金鑰（見 hmacKey / adminSessionKey），所以簽名與驗證各只寫一份。
-async function signToken(key, ttlMs) {
-  const payload = JSON.stringify({ exp: Date.now() + ttlMs });
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
-  return `${base64url(new TextEncoder().encode(payload))}.${base64url(sig)}`;
+async function signToken(key, ttlMs, extraPayload = null) {
+  const payloadBytes = new TextEncoder().encode(JSON.stringify({ exp: Date.now() + ttlMs, ...extraPayload }));
+  const sig = await crypto.subtle.sign("HMAC", key, payloadBytes);
+  return `${base64url(payloadBytes)}.${base64url(sig)}`;
 }
 // getKey 是函式而不是金鑰本身：先檢查 token 格式、解開 payload，格式不對就直接回 token_invalid，
 // 不必（也不該）為了明顯無效的 token 去匯入金鑰。
 async function verifyToken(getKey, token) {
-  if (!token || typeof token !== "string" || !token.includes(".")) return { ok: false, reason: "token_invalid" };
-  const [payloadPart, sigPart] = token.split(".");
+  if (!token || typeof token !== "string") return { ok: false, reason: "token_invalid" };
+  const parts = token.split(".");
+  if (parts.length !== 2) return { ok: false, reason: "token_invalid" };
+  const [payloadPart, sigPart] = parts;
   let payloadBytes, payload, sigBytes;
   try {
     payloadBytes = base64urlToBytes(payloadPart);
@@ -169,7 +171,7 @@ async function verifyToken(getKey, token) {
   const valid = await crypto.subtle.verify("HMAC", key, sigBytes, payloadBytes);
   if (!valid) return { ok: false, reason: "token_invalid" };
   if (typeof payload.exp !== "number" || Date.now() > payload.exp) return { ok: false, reason: "token_expired" };
-  return { ok: true, exp: payload.exp };
+  return { ok: true, exp: payload.exp, payload };
 }
 
 async function hmacKey(env) {
@@ -229,33 +231,37 @@ async function adminSessionKey(env) {
   const material = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
   return crypto.subtle.importKey("raw", material, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
-// 一律用固定的 ADMIN_SESSION_TTL_MS：token 裡只有 exp，簽發時間靠「exp − 效期」推回來（見 verifyAdminSession 的登出撤銷），
-// 所以不能讓某張 session 有不同的效期。
-async function issueAdminSession(env) {
-  return signToken(await adminSessionKey(env), ADMIN_SESSION_TTL_MS);
+// payload 記錄最初密碼登入時間 authAt：滑動換發只延長 exp、沿用原本的 authAt，
+// 避免已外洩的 session 在登出後 KV 全球同步視窗（約 60 秒）內換票而永久逃過撤銷。
+async function issueAdminSession(env, authAt = Date.now()) {
+  return signToken(await adminSessionKey(env), ADMIN_SESSION_TTL_MS, { authAt });
 }
-// 登出時 /adminLogout 在 KV 記下當下時間，「這個時間點以前簽發的 session 全部作廢」（不是只作廢送來登出的那一張：
+// 登出時 /adminLogout 在 KV 記下當下時間，「這個時間點以前登入的 session 全部作廢」（不是只作廢送來登出的那一張：
 // 每次開後台都會換發新 token、舊的不會失效，只作廢一張擋不住「早先被複製走的那張」，而登出的目的就是讓它們都不能用）。
 // 代價是在任何一台裝置登出，所有裝置都要重新輸入密碼。KV 全球傳播最久約一分鐘；這個 key 的 TTL 比 session 效期多一點，
 // 過了之後舊 token 本來就全過期，key 自己消失。只有簽章與效期都通過才會多讀這一次 KV，亂送的 token 不會碰到 KV。
 const ADMIN_REVOKED_BEFORE_KEY = "admin-session-revoked-before";
 async function verifyAdminSession(env, token) {
   const result = await verifyToken(() => adminSessionKey(env), token);
-  if (!result.ok) return false;
+  if (!result.ok) return { ok: false };
   const revokedBefore = parseInt((await env.QUERY_RATE_LIMIT.get(ADMIN_REVOKED_BEFORE_KEY)) || "0", 10);
-  const issuedAt = result.exp - ADMIN_SESSION_TTL_MS;
-  return issuedAt > revokedBefore;
+  // 舊版 token 沒有 authAt，退回用 exp − 效期推算（相容既有已登入裝置）。
+  const authAt = Number.isFinite(result.payload?.authAt) ? result.payload.authAt : (result.exp - ADMIN_SESSION_TTL_MS);
+  if (authAt <= revokedBefore) return { ok: false };
+  return { ok: true, authAt };
 }
 // 一般後台端點只認 session token。原始密碼只能在 /verifyAdminToken 這個唯一入口拿來換 session——
 // 那裡有連續失敗鎖定；如果其他端點也接受原始密碼，就等於繞過鎖定，可以對任一端點慢慢猜密碼。
 async function isAdminRequest(req, env) {
-  return verifyAdminSession(env, req.headers.get(ADMIN_TOKEN_HEADER));
+  return (await verifyAdminSession(env, req.headers.get(ADMIN_TOKEN_HEADER))).ok;
 }
-// 登入入口專用：session token 或原始密碼都可以（session 用來滑動延長效期）。
-async function isAdminLoginRequest(req, env) {
+// 登入入口專用：session token 或原始密碼都可以（session 用來滑動延長效期，並保留原始 authAt）。
+async function verifyAdminLogin(req, env) {
   const header = req.headers.get(ADMIN_TOKEN_HEADER);
-  if (await verifyAdminSession(env, header)) return true;
-  return constantTimeEqual(header, env.MANUAL_SCRAPE_TOKEN);
+  const session = await verifyAdminSession(env, header);
+  if (session.ok) return { ok: true, authAt: session.authAt };
+  if (constantTimeEqual(header, env.MANUAL_SCRAPE_TOKEN)) return { ok: true, authAt: Date.now() };
+  return { ok: false };
 }
 
 // --- 登入連續失敗鎖定：只保護 /verifyAdminToken，擋暴力破解密碼 ---
@@ -273,10 +279,10 @@ async function getAdminFailCount(env, ipKey) {
 }
 async function recordAdminFailure(env, ctx, ipKey) {
   const count = (await getAdminFailCount(env, ipKey)) + 1;
-  ctx.waitUntil(env.QUERY_RATE_LIMIT.put(adminFailKey(ipKey), String(count), { expirationTtl: ADMIN_LOCKOUT_TTL_SEC }));
+  ctx.waitUntil(env.QUERY_RATE_LIMIT.put(adminFailKey(ipKey), String(count), { expirationTtl: ADMIN_LOCKOUT_TTL_SEC }).catch((e) => console.error("adminFail put 失敗", e)));
 }
 function clearAdminFailures(env, ctx, ipKey) {
-  ctx.waitUntil(env.QUERY_RATE_LIMIT.delete(adminFailKey(ipKey)));
+  ctx.waitUntil(env.QUERY_RATE_LIMIT.delete(adminFailKey(ipKey)).catch((e) => console.error("adminFail delete 失敗", e)));
 }
 
 // --- 端點 ---
@@ -299,27 +305,22 @@ class HttpError extends Error {
     this.status = status;
   }
 }
-async function readBodyText(req) {
-  const buf = await readBodyCapped(req, MAX_JSON_BODY_BYTES);
-  if (!buf) throw new HttpError(413, "payload too large");
-  return buf.toString("utf8");
-}
 // 一律回傳物件：內容不是合法 JSON、是空的、或是 null／數字／字串這類不是物件的 JSON，都當成空物件，
 // 各 handler 可以直接讀欄位（body.x），由它們自己檢查欄位值；太大才是 413。
 // 不看 Content-Type（sendBeacon 送的是 text/plain），所以 fetch 與 beacon 兩種來源都吃得到。
 async function readJson(req) {
-  let body;
+  const buf = await readBodyCapped(req, MAX_JSON_BODY_BYTES);
+  if (!buf) throw new HttpError(413, "payload too large");
   try {
-    body = JSON.parse(await readBodyText(req));
-  } catch (e) {
-    if (e instanceof HttpError) throw e;
+    const body = JSON.parse(buf.toString("utf8"));
+    return body !== null && typeof body === "object" ? body : {};
+  } catch {
     return {};
   }
-  return body !== null && typeof body === "object" ? body : {};
 }
 // /trackSearch 的 resultCount 上限：/queryClasses 兩個時間窗各最多 RESULT_HARD_CAP（600）筆，真實值不可能超過 1200。
 // 沒有上限的話，幾千次灌 Number.MAX_SAFE_INTEGER 就能讓 SQLite 的 SUM(resultCount) 整數溢位而丟錯，
-// 公開趨勢圖（/publicSearchStats）與每月壓縮（rollupMonthlyTotals）會一起壞掉。
+// 公開趨勢圖（/publicSearchStats）與每月壓縮（rollupAnalyticsEvents）會一起壞掉。
 const MAX_TRACKED_RESULT_COUNT = 1200;
 const CLIENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -352,6 +353,7 @@ function rankingHandler({ rawTable, nameColumn, monthlyTable, itemsKey, limit })
 // （見 script.js 的 flushAdImpressions），避免每次都各自發一個 request + D1 寫入。
 // sendBeacon 送出的 body 是 text/plain，readJson 不看 Content-Type，所以同時吃 fetch 跟 beacon 兩種來源。
 const MAX_BATCH_EVENTS = 100;
+const AD_EVENT_INSERT_SQL = "INSERT INTO ad_events (adId, type, createdAt) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM ads WHERE id = ?)";
 async function handleTrackAdEvents({ req, env, origin }) {
   const body = await readJson(req);
   const events = Array.isArray(body.events) ? body.events : [];
@@ -365,10 +367,7 @@ async function handleTrackAdEvents({ req, env, origin }) {
   // 不用先 SELECT 一次查哪些 adId 合法、再來寫入（少一次來回），不存在的 adId 照樣被靜默丟掉（changes 是 0）。
   const createdAt = nowTaiwanIso();
   const results = await env.DB.batch(
-    valid.map((e) =>
-      env.DB.prepare("INSERT INTO ad_events (adId, type, createdAt) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM ads WHERE id = ?)")
-        .bind(e.adId, e.type, createdAt, e.adId)
-    )
+    valid.map((e) => env.DB.prepare(AD_EVENT_INSERT_SQL).bind(e.adId, e.type, createdAt, e.adId))
   );
   const written = results.reduce((n, r) => n + (r.meta?.changes || 0), 0);
   return json({ ok: true, written }, 200, origin);
@@ -455,16 +454,22 @@ async function handleQueryAccessStats({ env, url, origin }) {
   `).bind(since).all();
 
   // 樣本數太少（< 10 次）算出來的變異係數沒有意義，容易誤判，只對次數夠多的 IP 額外查時間戳序列。
+  // 每個 IP 最多只取最近 MAX_CV_SAMPLES_PER_IP 筆算 CV：真的遭爬蟲狂打數萬筆時，才不會把整批明細撈進記憶體打掛後台。
   const MIN_SAMPLES_FOR_CV = 10;
+  const MAX_CV_SAMPLES_PER_IP = 200;
   const candidateIps = results.filter((r) => r.cnt >= MIN_SAMPLES_FOR_CV).map((r) => r.ip);
   const cvByIp = new Map();
   if (candidateIps.length > 0) {
     const placeholders = candidateIps.map(() => "?").join(",");
     const { results: logRows } = await env.DB.prepare(`
-      SELECT ip, createdAt FROM query_access_log
-      WHERE createdAt >= ? AND ip IN (${placeholders})
+      SELECT ip, createdAt FROM (
+        SELECT ip, createdAt, ROW_NUMBER() OVER (PARTITION BY ip ORDER BY createdAt DESC) AS rn
+        FROM query_access_log
+        WHERE createdAt >= ? AND ip IN (${placeholders})
+      )
+      WHERE rn <= ?
       ORDER BY ip, createdAt
-    `).bind(since, ...candidateIps).all();
+    `).bind(since, ...candidateIps, MAX_CV_SAMPLES_PER_IP).all();
     const timestampsByIp = new Map();
     for (const row of logRows) {
       if (!timestampsByIp.has(row.ip)) timestampsByIp.set(row.ip, []);
@@ -489,14 +494,16 @@ async function handleVerifyAdminToken({ req, env, ctx, origin, ipKey }) {
   if ((await getAdminFailCount(env, ipKey)) >= ADMIN_LOCKOUT_THRESHOLD) {
     return json({ error: "locked" }, 423, origin);
   }
-  if (!(await isAdminLoginRequest(req, env))) {
+  const login = await verifyAdminLogin(req, env);
+  if (!login.ok) {
     await recordAdminFailure(env, ctx, ipKey);
     return json({ error: "forbidden" }, 403, origin);
   }
   clearAdminFailures(env, ctx, ipKey);
   // 帶密碼或帶還沒過期的 session token 來驗證都會換到一張新的 session token（滑動式延長
   // 有效期）：只要 7 天內有開過後台，就不用重新輸入密碼；超過 7 天沒用才會真的過期。
-  const sessionToken = await issueAdminSession(env);
+  // 換發時保留原始 authAt，確保登出後 KV 同步視窗內換發的新票同樣會在同步完成後失效。
+  const sessionToken = await issueAdminSession(env, login.authAt);
   return json({ ok: true, sessionToken }, 200, origin);
 }
 
@@ -601,9 +608,11 @@ function isValidClickUrl(clickUrl) {
 
 // 課表通知(單次,上課前 30/60/90 分鐘由使用者選):登記一顆課的 Web Push 通知。
 // remindMinutes 選填，沒帶（舊前端）當 30；有帶就必須在白名單內，公開端點不收任意數字。
+// classDate 選填（YYYY-MM-DD）：代課列（8–14 天後）傳實際上課日期，避免 computeNextOccurrence 算成下週同星期（提早 7 天）。
+const REMINDER_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 async function handleRegisterReminder({ req, env, ctx, origin }) {
   const body = await readJson(req);
-  const { branchSlug, branchName, className, teacherName, roomName, dayOfWeek, startTime, pushSubscription, clickUrl, remindMinutes } = body;
+  const { branchSlug, branchName, className, teacherName, roomName, dayOfWeek, startTime, pushSubscription, clickUrl, remindMinutes, classDate } = body;
   if (
     typeof branchSlug !== "string" || !KNOWN_BRANCH_SLUGS.has(branchSlug) ||
     !isBoundedText(branchName, true) || !isBoundedText(className, true) || !isBoundedText(teacherName, true) || !isBoundedText(roomName) ||
@@ -614,7 +623,8 @@ async function handleRegisterReminder({ req, env, ctx, origin }) {
     !isAllowedPushEndpoint(pushSubscription.endpoint) ||
     !isBoundedText(pushSubscription.keys?.p256dh, true, REMINDER_MAX_KEY_LENGTH) || !isBoundedText(pushSubscription.keys?.auth, true, REMINDER_MAX_KEY_LENGTH) ||
     (clickUrl !== undefined && !isValidClickUrl(clickUrl)) ||
-    (remindMinutes !== undefined && !REMIND_MINUTES_OPTIONS.includes(remindMinutes))
+    (remindMinutes !== undefined && !REMIND_MINUTES_OPTIONS.includes(remindMinutes)) ||
+    (classDate !== undefined && (typeof classDate !== "string" || !REMINDER_DATE_PATTERN.test(classDate)))
   ) {
     return json({ error: "invalid reminder" }, 400, origin);
   }
@@ -624,9 +634,17 @@ async function handleRegisterReminder({ req, env, ctx, origin }) {
     expirationTime: typeof pushSubscription.expirationTime === "number" ? pushSubscription.expirationTime : null,
     keys: { p256dh: pushSubscription.keys.p256dh, auth: pushSubscription.keys.auth },
   };
-  const result = await registerReminder(env.DB, {
-    branchSlug, branchName, className, teacherName, roomName, dayOfWeek, startTime, pushSubscription: cleanSubscription, clickUrl, remindMinutes,
-  }, ctx);
+  let result;
+  try {
+    result = await registerReminder(env.DB, {
+      branchSlug, branchName, className, teacherName, roomName, dayOfWeek, startTime, pushSubscription: cleanSubscription, clickUrl, remindMinutes, classDate,
+    }, ctx);
+  } catch (e) {
+    if (e && (e.code === "invalid_class_date" || e.code === "remind_time_passed" || e.code === "reminder_limit_reached")) {
+      return json({ error: e.code }, 400, origin);
+    }
+    throw e;
+  }
   return json(result, 200, origin);
 }
 
@@ -790,13 +808,12 @@ const ROUTES = {
       if (typeof adId !== "string" || !adId) {
         return json({ error: "invalid adId" }, 400, origin);
       }
-      const ad = await env.DB.prepare("SELECT 1 FROM ads WHERE id = ?").bind(adId).first();
-      if (!ad) {
+      const res = await env.DB.prepare(AD_EVENT_INSERT_SQL)
+        .bind(adId, type, nowTaiwanIso(), adId)
+        .run();
+      if ((res.meta?.changes || 0) === 0) {
         return json({ error: "unknown adId" }, 400, origin);
       }
-      await env.DB.prepare("INSERT INTO ad_events (adId, type, createdAt) VALUES (?, ?, ?)")
-        .bind(adId, type, nowTaiwanIso())
-        .run();
       return json({ ok: true }, 200, origin);
     },
   },
@@ -848,6 +865,7 @@ const ROUTES = {
           env.DB.prepare("INSERT OR IGNORE INTO favorite_client_seen (clientId, firstSeenAt) VALUES (?, ?)")
             .bind(clientId, nowTaiwanIso())
             .run()
+            .catch((e) => console.error("favorite_client_seen 寫入失敗", e))
         );
       }
       return json({ ok: true }, 200, origin);
@@ -906,11 +924,12 @@ const ROUTES = {
   "GET /voiceStats": {
     limit: 30, admin: true,
     handler: async ({ env, origin }) => {
-      const since = taiwanIso(-(VOICE_STATS_DAYS - 1) * 86400000).slice(0, 10);
+      const today = todayIsoTaipei();
+      const since = addDaysIso(today, -(VOICE_STATS_DAYS - 1));
       const { results } = await env.DB.prepare(
         "SELECT day, outcome, cnt, bytes_sum AS bytesSum, ms_sum AS msSum FROM voice_daily WHERE day >= ? ORDER BY day"
       ).bind(since).all();
-      return json({ today: todayIsoTaipei(), days: VOICE_STATS_DAYS, dailyLimit: VOICE_DAILY_LIMIT, rows: results }, 200, origin);
+      return json({ today, days: VOICE_STATS_DAYS, dailyLimit: VOICE_DAILY_LIMIT, rows: results }, 200, origin);
     },
   },
 
@@ -1040,8 +1059,20 @@ export default {
     // 並把分析報表明細表（teacher/course/branch 查詢次數、查詢量、最愛、廣告事件）超過保留窗口
     // 的舊月份壓縮成彙總、刪除明細（見 analytics.js 的 rollupAnalyticsEvents）。見 wrangler.toml 的 cron 設定。
     if (event.cron === "0 20 1 * *") {
-      ctx.waitUntil(cleanupOldQueryAccessLog(env.DB));
-      ctx.waitUntil(rollupAnalyticsEvents(env.DB));
+      ctx.waitUntil(
+        Promise.allSettled([cleanupOldQueryAccessLog(env.DB), rollupAnalyticsEvents(env.DB)]).then(async (outcomes) => {
+          const labels = ["cleanupOldQueryAccessLog", "rollupAnalyticsEvents"];
+          const failed = outcomes
+            .map((o, i) => (o.status === "rejected" ? `${labels[i]}：${String(o.reason?.message || o.reason).slice(0, 120)}` : null))
+            .filter(Boolean);
+          if (failed.length === 0) return;
+          console.error("每月排程失敗", failed);
+          await sendTeamsAlert(env, [
+            { type: "TextBlock", text: "課表查詢網站：每月統計彙總／清理排程失敗", weight: "bolder", wrap: true },
+            { type: "TextBlock", text: failed.join("\n"), wrap: true },
+          ], "monthly cron");
+        })
+      );
       return;
     }
     // 每月 3 號台灣時間 05:00（設定寫成 UTC 2 號 21:00）：跟官網 sitemap 比對一次分店清單有沒有新增/疑似下架，

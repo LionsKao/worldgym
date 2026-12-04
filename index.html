@@ -81,7 +81,7 @@
 <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous">
 <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous"></noscript>
 <script src="css-async.js?v=1"></script>
-<link rel="stylesheet" href="style.css?v=157">
+<link rel="stylesheet" href="style.css?v=158">
 <style>#loadingOverlay{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--paper,#fff);z-index:9999;}</style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8513ca23d1fc42f2af05b18ff29c709d"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
@@ -462,10 +462,7 @@
       <button type="button" class="section-tag" id="themeToggleBtn" aria-label="切換為深色模式" style="--accent:var(--purple)"><i class="fa-solid fa-fw fa-moon"></i>深色模式</button>
       <button type="button" class="section-tag" id="clearMemoryBtn" style="--accent:var(--navy)"><i class="fa-solid fa-fw fa-trash"></i>清除記憶</button>
       <a href="https://www.worldgymtaiwan.com" target="_blank" rel="noopener" class="section-tag" id="officialSiteLink" aria-label="前往 World Gym 官網" style="--accent:var(--coral)"><i class="fa-solid fa-fw fa-globe"></i>世界健身俱樂部官方網站</a>
-      <span class="tooltip-wrap" id="privacyBtnWrap">
-        <span class="hint-tooltip wrap" id="privacyTooltip">本站使用 Google Analytics 僅進行匿名統計且不收集個人資料。最愛清單僅保存在你的裝置上。iPhone／iPad 的語音搜尋會把語音傳到 Cloudflare AI 轉成文字，不儲存錄音；其他裝置使用瀏覽器內建的語音辨識，語音會傳給瀏覽器廠商（如 Google）處理。課表資料來自 World Gym 官網僅供參考。本站為非官方工具，正確課表請以世界健身俱樂部官方網站為準。</span>
-        <button type="button" class="section-tag" id="privacyBtn" aria-label="隱私說明" style="--accent:#127a76"><i class="fa-solid fa-fw fa-shield-halved"></i>隱私說明</button>
-      </span>
+      <button type="button" class="section-tag" id="privacyBtn" style="--accent:#127a76"><i class="fa-solid fa-fw fa-shield-halved"></i>隱私說明</button>
       <a class="section-tag" id="githubLinkIcon" href="https://github.com/LionsKao/worldgym" target="_blank" rel="noopener" aria-label="GitHub 原始碼" style="--accent:var(--navy)"><i class="fa-brands fa-fw fa-github"></i>GitHub</a>
     </div>
   </div>
@@ -562,56 +559,60 @@
     <button type="button" class="modal-close-btn" id="favModalCloseBtn" aria-label="取消"><i class="fa-solid fa-xmark"></i></button>
     <p class="modal-text" style="padding-right:24px"><span class="section-tag" id="favModalTag" role="img" aria-label="新增最愛" style="--accent:var(--coral)"><i class="fa-solid fa-heart"></i><i class="fa-solid fa-fw fa-plus" id="favModalTagIcon"></i></span></p>
 
+    <div class="fav-modal-field fav-preview-strip" aria-hidden="true">
+      <span class="fav-item fav-preview-chip" id="favPreviewChip"><i class="fa-solid fa-star" id="favPreviewIcon"></i><span class="fav-preview-label" id="favPreviewLabel"></span></span>
+    </div>
+
     <div class="fav-modal-field">
-      <div class="fav-icon-options">
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="star" id="favIcon-star" checked><label for="favIcon-star"><i class="fa-solid fa-star"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="heart" id="favIcon-heart"><label for="favIcon-heart"><i class="fa-solid fa-heart"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bookmark" id="favIcon-bookmark"><label for="favIcon-bookmark"><i class="fa-solid fa-bookmark"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="flag" id="favIcon-flag"><label for="favIcon-flag"><i class="fa-solid fa-flag"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="thumbtack" id="favIcon-thumbtack"><label for="favIcon-thumbtack"><i class="fa-solid fa-thumbtack"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bolt" id="favIcon-bolt"><label for="favIcon-bolt"><i class="fa-solid fa-bolt"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="hand-fist" id="favIcon-hand-fist"><label for="favIcon-hand-fist"><i class="fa-solid fa-hand-fist"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bell" id="favIcon-bell"><label for="favIcon-bell"><i class="fa-solid fa-bell"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="fish-fins" id="favIcon-fish-fins"><label for="favIcon-fish-fins"><i class="fa-solid fa-fish-fins"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="dumbbell" id="favIcon-dumbbell"><label for="favIcon-dumbbell"><i class="fa-solid fa-dumbbell"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="sun" id="favIcon-sun"><label for="favIcon-sun"><i class="fa-solid fa-sun"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="moon" id="favIcon-moon"><label for="favIcon-moon"><i class="fa-solid fa-moon"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="fire" id="favIcon-fire"><label for="favIcon-fire"><i class="fa-solid fa-fire"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="crown" id="favIcon-crown"><label for="favIcon-crown"><i class="fa-solid fa-crown"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bullseye" id="favIcon-bullseye"><label for="favIcon-bullseye"><i class="fa-solid fa-bullseye"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="paw" id="favIcon-paw"><label for="favIcon-paw"><i class="fa-solid fa-paw"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bullhorn" id="favIcon-bullhorn"><label for="favIcon-bullhorn"><i class="fa-solid fa-bullhorn"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="lightbulb" id="favIcon-lightbulb"><label for="favIcon-lightbulb"><i class="fa-solid fa-lightbulb"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="weight-hanging" id="favIcon-weight-hanging"><label for="favIcon-weight-hanging"><i class="fa-solid fa-weight-hanging"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="shower" id="favIcon-shower"><label for="favIcon-shower"><i class="fa-solid fa-shower"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="chess-rook" id="favIcon-chess-rook"><label for="favIcon-chess-rook"><i class="fa-solid fa-chess-rook"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="toilet-paper" id="favIcon-toilet-paper"><label for="favIcon-toilet-paper"><i class="fa-solid fa-toilet-paper"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="umbrella" id="favIcon-umbrella"><label for="favIcon-umbrella"><i class="fa-solid fa-umbrella"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="face-smile" id="favIcon-face-smile"><label for="favIcon-face-smile"><i class="fa-solid fa-face-smile"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="plane" id="favIcon-plane"><label for="favIcon-plane"><i class="fa-solid fa-plane"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bicycle" id="favIcon-bicycle"><label for="favIcon-bicycle"><i class="fa-solid fa-bicycle"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="car-side" id="favIcon-car-side"><label for="favIcon-car-side"><i class="fa-solid fa-car-side"></i></label></span>
-        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="ice-cream" id="favIcon-ice-cream"><label for="favIcon-ice-cream"><i class="fa-solid fa-ice-cream"></i></label></span>
+      <div class="fav-icon-options" id="favIconOptions" role="radiogroup" aria-label="圖示">
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="star" id="favIcon-star" aria-label="星星" checked><label for="favIcon-star" title="星星"><i class="fa-solid fa-star"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="heart" id="favIcon-heart" aria-label="愛心"><label for="favIcon-heart" title="愛心"><i class="fa-solid fa-heart"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bookmark" id="favIcon-bookmark" aria-label="書籤"><label for="favIcon-bookmark" title="書籤"><i class="fa-solid fa-bookmark"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="flag" id="favIcon-flag" aria-label="旗子"><label for="favIcon-flag" title="旗子"><i class="fa-solid fa-flag"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="thumbtack" id="favIcon-thumbtack" aria-label="圖釘"><label for="favIcon-thumbtack" title="圖釘"><i class="fa-solid fa-thumbtack"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bolt" id="favIcon-bolt" aria-label="閃電"><label for="favIcon-bolt" title="閃電"><i class="fa-solid fa-bolt"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="hand-fist" id="favIcon-hand-fist" aria-label="拳頭"><label for="favIcon-hand-fist" title="拳頭"><i class="fa-solid fa-hand-fist"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bell" id="favIcon-bell" aria-label="鈴鐺"><label for="favIcon-bell" title="鈴鐺"><i class="fa-solid fa-bell"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="fish-fins" id="favIcon-fish-fins" aria-label="魚"><label for="favIcon-fish-fins" title="魚"><i class="fa-solid fa-fish-fins"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="dumbbell" id="favIcon-dumbbell" aria-label="啞鈴"><label for="favIcon-dumbbell" title="啞鈴"><i class="fa-solid fa-dumbbell"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="sun" id="favIcon-sun" aria-label="太陽"><label for="favIcon-sun" title="太陽"><i class="fa-solid fa-sun"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="moon" id="favIcon-moon" aria-label="月亮"><label for="favIcon-moon" title="月亮"><i class="fa-solid fa-moon"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="fire" id="favIcon-fire" aria-label="火焰"><label for="favIcon-fire" title="火焰"><i class="fa-solid fa-fire"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="crown" id="favIcon-crown" aria-label="皇冠"><label for="favIcon-crown" title="皇冠"><i class="fa-solid fa-crown"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bullseye" id="favIcon-bullseye" aria-label="靶心"><label for="favIcon-bullseye" title="靶心"><i class="fa-solid fa-bullseye"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="paw" id="favIcon-paw" aria-label="爪印"><label for="favIcon-paw" title="爪印"><i class="fa-solid fa-paw"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bullhorn" id="favIcon-bullhorn" aria-label="喇叭"><label for="favIcon-bullhorn" title="喇叭"><i class="fa-solid fa-bullhorn"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="lightbulb" id="favIcon-lightbulb" aria-label="燈泡"><label for="favIcon-lightbulb" title="燈泡"><i class="fa-solid fa-lightbulb"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="weight-hanging" id="favIcon-weight-hanging" aria-label="壺鈴"><label for="favIcon-weight-hanging" title="壺鈴"><i class="fa-solid fa-weight-hanging"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="shower" id="favIcon-shower" aria-label="淋浴"><label for="favIcon-shower" title="淋浴"><i class="fa-solid fa-shower"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="chess-rook" id="favIcon-chess-rook" aria-label="城堡"><label for="favIcon-chess-rook" title="城堡"><i class="fa-solid fa-chess-rook"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="toilet-paper" id="favIcon-toilet-paper" aria-label="捲筒紙"><label for="favIcon-toilet-paper" title="捲筒紙"><i class="fa-solid fa-toilet-paper"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="umbrella" id="favIcon-umbrella" aria-label="雨傘"><label for="favIcon-umbrella" title="雨傘"><i class="fa-solid fa-umbrella"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="face-smile" id="favIcon-face-smile" aria-label="笑臉"><label for="favIcon-face-smile" title="笑臉"><i class="fa-solid fa-face-smile"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="plane" id="favIcon-plane" aria-label="飛機"><label for="favIcon-plane" title="飛機"><i class="fa-solid fa-plane"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="bicycle" id="favIcon-bicycle" aria-label="單車"><label for="favIcon-bicycle" title="單車"><i class="fa-solid fa-bicycle"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="car-side" id="favIcon-car-side" aria-label="汽車"><label for="favIcon-car-side" title="汽車"><i class="fa-solid fa-car-side"></i></label></span>
+        <span class="fav-icon-pill"><input type="radio" name="favIcon" value="ice-cream" id="favIcon-ice-cream" aria-label="冰淇淋"><label for="favIcon-ice-cream" title="冰淇淋"><i class="fa-solid fa-ice-cream"></i></label></span>
       </div>
     </div>
 
     <div class="fav-modal-field">
-      <div class="fav-color-options">
-        <span class="fav-color-pill xmas-only"><input type="radio" name="favColor" value="xmas-stripe" id="favColor-xmas-stripe"><label for="favColor-xmas-stripe"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#e8604c" id="favColor-coral" checked><label for="favColor-coral" style="background:#e8604c"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#2f816a" id="favColor-teal"><label for="favColor-teal" style="background:#2f816a"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#b33aa0" id="favColor-magenta"><label for="favColor-magenta" style="background:#b33aa0"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#ad600e" id="favColor-orange"><label for="favColor-orange" style="background:#ad600e"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#7cb342" id="favColor-lime"><label for="favColor-lime" style="background:#7cb342"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#2b2b2b" id="favColor-ink"><label for="favColor-ink" style="background:#2b2b2b"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#8a6fb3" id="favColor-purple"><label for="favColor-purple" style="background:#8a6fb3"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#4a90d9" id="favColor-blue"><label for="favColor-blue" style="background:#4a90d9"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#e0629b" id="favColor-pink"><label for="favColor-pink" style="background:#e0629b"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#c0392b" id="favColor-crimson"><label for="favColor-crimson" style="background:#c0392b"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#4f7942" id="favColor-forest"><label for="favColor-forest" style="background:#4f7942"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#a0714f" id="favColor-brown"><label for="favColor-brown" style="background:#a0714f"></label></span>
-        <span class="fav-color-pill"><input type="radio" name="favColor" value="#8c721e" id="favColor-gold"><label for="favColor-gold" style="background:#8c721e"></label></span>
-        <span class="fav-color-pill xmas-replaced"><input type="radio" name="favColor" value="#207f8a" id="favColor-cyan"><label for="favColor-cyan" style="background:#207f8a"></label></span>
+      <div class="fav-color-options" role="radiogroup" aria-label="顏色">
+        <span class="fav-color-pill xmas-only"><input type="radio" name="favColor" value="xmas-stripe" id="favColor-xmas-stripe" aria-label="聖誕紅綠斜紋"><label for="favColor-xmas-stripe" title="聖誕紅綠斜紋"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#e8604c" id="favColor-coral" aria-label="珊瑚紅" checked><label for="favColor-coral" title="珊瑚紅" style="background:#e8604c"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#2f816a" id="favColor-teal" aria-label="青綠"><label for="favColor-teal" title="青綠" style="background:#2f816a"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#b33aa0" id="favColor-magenta" aria-label="紫紅"><label for="favColor-magenta" title="紫紅" style="background:#b33aa0"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#ad600e" id="favColor-orange" aria-label="暖橘"><label for="favColor-orange" title="暖橘" style="background:#ad600e"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#7cb342" id="favColor-lime" aria-label="青檸"><label for="favColor-lime" title="青檸" style="background:#7cb342"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#2b2b2b" id="favColor-ink" aria-label="炭黑"><label for="favColor-ink" title="炭黑" style="background:#2b2b2b"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#8a6fb3" id="favColor-purple" aria-label="淡紫"><label for="favColor-purple" title="淡紫" style="background:#8a6fb3"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#4a90d9" id="favColor-blue" aria-label="天空藍"><label for="favColor-blue" title="天空藍" style="background:#4a90d9"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#e0629b" id="favColor-pink" aria-label="桃紅"><label for="favColor-pink" title="桃紅" style="background:#e0629b"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#c0392b" id="favColor-crimson" aria-label="緋紅"><label for="favColor-crimson" title="緋紅" style="background:#c0392b"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#4f7942" id="favColor-forest" aria-label="森林綠"><label for="favColor-forest" title="森林綠" style="background:#4f7942"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#a0714f" id="favColor-brown" aria-label="焦糖棕"><label for="favColor-brown" title="焦糖棕" style="background:#a0714f"></label></span>
+        <span class="fav-color-pill"><input type="radio" name="favColor" value="#8c721e" id="favColor-gold" aria-label="暖金"><label for="favColor-gold" title="暖金" style="background:#8c721e"></label></span>
+        <span class="fav-color-pill xmas-replaced"><input type="radio" name="favColor" value="#207f8a" id="favColor-cyan" aria-label="青色"><label for="favColor-cyan" title="青色" style="background:#207f8a"></label></span>
       </div>
     </div>
 
@@ -641,8 +642,35 @@
   </div>
 </dialog>
 
+<dialog id="privacyModal" class="modal-overlay" closedby="any" aria-labelledby="privacyModalTitle">
+  <div class="modal-box privacy-modal-box">
+    <h1 class="privacy-modal-title" id="privacyModalTitle">
+      <span class="section-tag" aria-hidden="true" style="--accent:#127a76"><i class="fa-solid fa-fw fa-shield-halved"></i></span>
+      <span>隱私與免責說明</span>
+    </h1>
+    <div class="privacy-modal-body">
+      <section class="privacy-section">
+        <h2>非官方聲明與資料來源</h2>
+        <p>本站為個人維護之非官方工具，與世界健身俱樂部（World Gym）無任何關聯。課表資料擷取自官網公開資訊，僅供參考，實際課程與異動請以官方網站或 App 公告為準。若對資料、隱私或權利有疑慮或下架需求，請透過本頁留言或 GitHub 聯繫。</p>
+      </section>
+      <section class="privacy-section">
+        <h2>隱私與資料使用</h2>
+        <ul class="privacy-list">
+          <li><strong>存取與統計</strong>：無須登入，不主動蒐集姓名等身分資訊；使用 Google Analytics、Cloudflare Web Analytics 與站內匿名統計，並為防範異常存取保留連線 IP 與瀏覽器資訊 90 天。</li>
+          <li><strong>裝置端功能</strong>：篩選記憶與最愛清單內容僅存於你的裝置（僅以隨機匿名 ID 計次）；附近分店定位僅於本機計算距離，不上傳位置。</li>
+          <li><strong>推播與語音</strong>：開啟課前提醒時，伺服器會暫存推播訂閱以發送通知；iPhone／iPad 語音搜尋會送至 Cloudflare AI 轉文字且不保存錄音，其餘裝置交由瀏覽器內建語音服務處理。</li>
+          <li><strong>留言與外部連結</strong>：意見留言將傳送給站長，請勿填寫個人敏感資料；站內外部連結與廣告之隱私政策依各目標網站為準。</li>
+        </ul>
+      </section>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn modal-btn-confirm" id="privacyModalCloseBtn" autofocus>我知道了</button>
+    </div>
+  </div>
+</dialog>
+
 <script src="load-guard.js?v=1"></script>
-<script src="common.js?v=13"></script>
-<script src="script.js?v=270"></script>
+<script src="common.js?v=14"></script>
+<script src="script.js?v=271"></script>
 </body>
 </html>

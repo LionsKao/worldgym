@@ -380,7 +380,7 @@ function updateLineChart(chart, data){
 
   document.addEventListener("touchstart", (e) => {
     if (refreshing) return;
-    if (window.scrollY > 0){ pulling = false; return; }
+    if (window.scrollY > 0 || e.touches.length > 1 || document.querySelector("dialog[open]")){ pulling = false; return; }
     startY = e.touches[0].clientY;
     pulling = true;
     indicator.classList.remove("ptr-releasing");

@@ -265,21 +265,48 @@ async function ensurePushSubscription(){
   return sub;
 }
 
-// 課表通知：登記狀態存這個 Map，key -> { id, classAt, remindAt, ... }（來自 /myReminders 或剛登記完的回應）。
+// 課表通知：登記狀態存這個 Map，id -> { id, branchSlug, ..., classAt, remindAt, remindMinutes }（來自 /myReminders 或剛登記完的回應）。
 const registeredReminders = new Map();
-function reminderKeyFromFields(branchSlug, dayOfWeek, startTime, className, teacherName){
-  return [branchSlug, dayOfWeek, startTime, className, teacherName].join("|");
+// 代課列有指定 classDate（只比對該實際日期），固定班表比對本週或下週同一天（避免 8–14 天後的代課提醒跟固定班互相撞到）。
+function findRegisteredReminder({ branchSlug, dayOfWeek, startTime, className, teacherName, classDate, rowDate }){
+  const dayNum = Number(dayOfWeek);
+  for (const r of registeredReminders.values()){
+    if (
+      r.branchSlug !== branchSlug || Number(r.dayOfWeek) !== dayNum ||
+      r.startTime !== startTime || r.className !== className || r.teacherName !== teacherName
+    ) continue;
+    const recDate = r.classAt?.slice(0, 10) || "";
+    if (classDate){
+      if (recDate === classDate) return r;
+    } else if (!recDate || !rowDate || recDate === rowDate || recDate === addDaysIso(rowDate, 7)){
+      return r;
+    }
+  }
+  return undefined;
 }
-function reminderKeyFromRecord(r){
-  return reminderKeyFromFields(r.branchSlug, r.dayOfWeek, r.startTime, r.className, r.teacherName);
+function findRegisteredReminderForBell(bell){
+  return findRegisteredReminder({
+    branchSlug: bell.dataset.branchSlug,
+    dayOfWeek: bell.dataset.dayOfWeek,
+    startTime: bell.dataset.startTime,
+    className: bell.dataset.className,
+    teacherName: bell.dataset.teacherName,
+    classDate: bell.dataset.classDate || "",
+    rowDate: bell.dataset.rowDate || "",
+  });
 }
-function reminderKeyFromBell(bell){
-  return reminderKeyFromFields(bell.dataset.branchSlug, bell.dataset.dayOfWeek, bell.dataset.startTime, bell.dataset.className, bell.dataset.teacherName);
+// 推播通知點擊開啟的網址：只帶這堂課所屬分店與教室短代碼（不到 60 字），
+// 避免送 location.href 在多篩選條件下超過後端 500 字上限而回 400。
+function buildReminderClickUrl(bell){
+  const branchCode = BRANCH_URL_CODE[bell.dataset.branchSlug] ?? bell.dataset.branchSlug;
+  const roomCode = ROOM_URL_CODE[bell.dataset.roomName] || "1";
+  const params = new URLSearchParams({ branch: branchCode, room: roomCode });
+  return `${location.origin}/?${params.toString()}`;
 }
 // 查詢結果區的鈴鐺跟「通知」清單共用同一份 registeredReminders，其中一邊變動後呼叫這個同步畫面狀態。
 function syncResultBellsToRegistered(){
   document.querySelectorAll("#resultArea .bell-icon").forEach((bell) => {
-    const existing = registeredReminders.get(reminderKeyFromBell(bell));
+    const existing = findRegisteredReminderForBell(bell);
     if (existing){
       bell.classList.add("armed");
       bell.classList.remove("fa-bell");
@@ -352,14 +379,20 @@ async function registerReminderForBell(bell, remindMinutes){
       startTime: bell.dataset.startTime,
       remindMinutes,
       pushSubscription: sub.toJSON(),
-      clickUrl: location.href,
+      clickUrl: buildReminderClickUrl(bell),
+      ...(bell.dataset.classDate ? { classDate: bell.dataset.classDate } : {}),
     };
     const data = await readJsonOrThrow(await postJson("/registerReminder", body));
-    registeredReminders.set(reminderKeyFromBell(bell), { ...body, id: data.id, classAt: data.classAt, remindAt: data.remindAt, remindMinutes: data.remindMinutes });
+    registeredReminders.set(data.id, { ...body, id: data.id, classAt: data.classAt, remindAt: data.remindAt, remindMinutes: data.remindMinutes });
     syncResultBellsToRegistered();
     trackEvent("register_reminder", { class_name: bell.dataset.className, teacher_name: bell.dataset.teacherName, lead_minutes: remindMinutes });
   } catch(e){
     console.error(e);
+    const msg = e?.message === "remind_time_passed" ? "已超過這堂課的提醒時間"
+      : e?.message === "reminder_limit_reached" ? "通知數量已達上限，請先取消部分通知"
+      : e?.message === "rate_limited" ? "操作太頻繁，請稍後再試"
+      : "設定通知失敗，請稍後再試";
+    showPillWarning(bell, msg);
   } finally {
     bell.classList.remove("busy");
   }
@@ -382,11 +415,12 @@ async function cancelReminderForBell(bell){
   try{
     const id = bell.dataset.reminderId;
     await cancelReminderRequest(id);
-    registeredReminders.delete(reminderKeyFromBell(bell));
+    if (id) registeredReminders.delete(id);
     syncResultBellsToRegistered();
     trackEvent("cancel_reminder", { class_name: bell.dataset.className, teacher_name: bell.dataset.teacherName, source: "result_bell" });
   } catch(e){
     console.error(e);
+    showPillWarning(bell, "取消通知失敗，請稍後再試");
   } finally {
     bell.classList.remove("busy");
   }
@@ -400,10 +434,13 @@ async function handleBellClick(bell){
   openReminderModal(bell);
 }
 
+function canLoadReminders(){
+  return isPWAInstalled() && typeof Notification !== "undefined" && Notification.permission === "granted";
+}
 // 「通知」清單：畫出目前這個 push subscription 底下所有已登記的通知。沒授權/沒訂閱就顯示空清單。
 async function renderReminderList(){
   const grid = document.getElementById("reminderGrid");
-  if (!isPWAInstalled() || Notification.permission !== "granted"){
+  if (!canLoadReminders()){
     grid.replaceChildren();
     return;
   }
@@ -419,7 +456,7 @@ async function renderReminderList(){
     return;
   }
   registeredReminders.clear();
-  list.forEach((r) => registeredReminders.set(reminderKeyFromRecord(r), r));
+  list.forEach((r) => registeredReminders.set(r.id, r));
   syncResultBellsToRegistered();
 
   grid.replaceChildren();
@@ -455,16 +492,14 @@ async function renderReminderList(){
 }
 document.getElementById("reminderGrid").addEventListener("click", async (e) => {
   const bell = e.target.closest(".reminder-cancel-bell");
-  if (!bell) return;
+  if (!bell || bell.classList.contains("busy")) return;
   const row = bell.closest(".reminder-row");
   const id = row.dataset.reminderId;
   bell.classList.add("busy");
   try{
     await cancelReminderRequest(id);
-    let cancelledReminder = null;
-    for (const [key, r] of registeredReminders){
-      if (r.id === id){ cancelledReminder = r; registeredReminders.delete(key); break; }
-    }
+    const cancelledReminder = registeredReminders.get(id) || null;
+    registeredReminders.delete(id);
     syncResultBellsToRegistered();
     trackEvent("cancel_reminder", { class_name: cancelledReminder?.className, teacher_name: cancelledReminder?.teacherName, source: "reminder_list" });
     const overlay = document.createElement("div");
@@ -484,6 +519,7 @@ document.getElementById("reminderGrid").addEventListener("click", async (e) => {
     }, 1000);
   } catch(e){
     console.error(e);
+    showPillWarning(bell, "取消通知失敗，請稍後再試");
     bell.classList.remove("busy");
   }
 });
@@ -491,12 +527,12 @@ document.getElementById("reminderGrid").addEventListener("click", async (e) => {
 // 頁面載入時,如果通知權限已經授權過、也已經有 push subscription,先把已登記的通知讀回來,
 // 讓一開始查詢課表結果時鈴鐺就能正確顯示黃色,不用先跑去「通知」清單那邊才會同步。
 async function preloadRegisteredReminders(){
-  if (!isPWAInstalled() || Notification.permission !== "granted") return;
+  if (!canLoadReminders()) return;
   try{
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
-    (await fetchMyReminders(sub.endpoint)).forEach((r) => registeredReminders.set(reminderKeyFromRecord(r), r));
+    (await fetchMyReminders(sub.endpoint)).forEach((r) => registeredReminders.set(r.id, r));
   } catch(e){
     console.error(e);
   }
@@ -670,18 +706,19 @@ function initBranchGrid(){
   }
 
   const zoneToggles = {};
+  function applyZoneExpanded(toggle, group, expanded){
+    group.classList.toggle("collapsed", !expanded);
+    toggle.classList.toggle("expanded", expanded);
+    toggle.setAttribute("aria-expanded", String(expanded));
+  }
   grid.querySelectorAll(".zone-toggle").forEach(toggle => {
     const zoneName = toggle.dataset.zoneName;
     zoneToggles[zoneName] = { toggle };
     toggle.addEventListener("click", () => {
       const group = toggle.nextElementSibling;
-      const isCollapsing = !group.classList.contains("collapsed");
-
-      saveZoneState(zoneName, !isCollapsing);
-
-      group.classList.toggle("collapsed", isCollapsing);
-      toggle.classList.toggle("expanded", !isCollapsing);
-      toggle.setAttribute("aria-expanded", String(!isCollapsing));
+      const expanded = group.classList.contains("collapsed");
+      saveZoneState(zoneName, expanded);
+      applyZoneExpanded(toggle, group, expanded);
     });
   });
 
@@ -690,10 +727,7 @@ function initBranchGrid(){
     const zoneName = group.dataset.zoneName;
     const toggle = zoneToggles[zoneName]?.toggle;
     if (!toggle) return;
-    const isExpanded = getZoneState(zoneName, zoneName === "台北區");
-    group.classList.toggle("collapsed", !isExpanded);
-    toggle.classList.toggle("expanded", isExpanded);
-    toggle.setAttribute("aria-expanded", String(isExpanded));
+    applyZoneExpanded(toggle, group, getZoneState(zoneName, zoneName === "台北區"));
   });
 
   function selectAllAndExpand(inputs, trackLabel, zoneName){
@@ -951,17 +985,14 @@ const githubLinkIcon = document.getElementById("githubLinkIcon");
 githubLinkIcon.addEventListener("click", () => trackEvent("click_github_icon", {}));
 
 const copyUrlBtn = document.getElementById("copyUrlBtn");
-copyUrlBtn.addEventListener("click", async (e) => {
+copyUrlBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  try{
-    await navigator.clipboard.writeText(location.origin + "/?utm_source=website_link&utm_medium=copy_link");
-    showPillWarning(copyUrlBtn, "已複製網站網址到剪貼簿", "fa-solid fa-fw fa-clipboard-check");
-    trackEvent("copy_site_url", {});
-  } catch(err){
-    console.error(err);
-    // 內建瀏覽器（LINE 等）或剪貼簿權限被拒時會失敗；跟結果頁的複製一樣要告訴使用者，不然按鈕看起來是壞的
-    showPillWarning(copyUrlBtn, "複製失敗，請手動選取");
-  }
+  copyTextWithToast(
+    location.origin + "/?utm_source=website_link&utm_medium=copy_link",
+    copyUrlBtn,
+    "已複製網站網址到剪貼簿",
+    { iconClass: "fa-solid fa-fw fa-clipboard-check", onSuccess: () => trackEvent("copy_site_url", {}) },
+  );
 });
 
 // QR code 固定指向正式站網址（見 icons/qrcode.png，用 vendor/qrcode-generator.js 離線產生），
@@ -988,8 +1019,20 @@ function setupTogglePopover(btn, tooltip, wrapSelector, onOpen){
 }
 setupTogglePopover(document.getElementById("qrCodeBtn"), document.getElementById("qrCodeTooltip"), "#qrCodeBtnWrap", () => trackEvent("open_qr_code", {}));
 
-// 隱私說明：點擊切換顯示，內容講清楚只做匿名統計、資料來源是 World Gym 官網、本站非官方工具。
-setupTogglePopover(document.getElementById("privacyBtn"), document.getElementById("privacyTooltip"), "#privacyBtnWrap");
+// 隱私與免責說明：點擊開啟原生 <dialog> modal；點擊卡片外圍遮罩也可關閉（按下與放開都在卡片外才算，避免選字拖曳誤關）。
+const privacyModal = document.getElementById("privacyModal");
+const privacyModalBox = privacyModal.querySelector(".modal-box");
+document.getElementById("privacyBtn").addEventListener("click", () => openModal(privacyModal));
+document.getElementById("privacyModalCloseBtn").addEventListener("click", () => privacyModal.close());
+{
+  const isOutsideBox = (e) => {
+    const r = privacyModalBox.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let pressedOutside = false;
+  privacyModal.addEventListener("pointerdown", (e) => { pressedOutside = isOutsideBox(e); });
+  privacyModal.addEventListener("pointerup", (e) => { if (pressedOutside && isOutsideBox(e)) privacyModal.close(); });
+}
 
 // 通知說明：只在「還不是 PWA 模式」時顯示，讓使用者知道怎麼加入主畫面開啟通知；
 // 已經是 PWA 模式（standalone）就不需要這顆按鈕了。點擊切換顯示提示文字。
@@ -1188,7 +1231,6 @@ function favoriteLabel(state){
 }
 function applyFavorite(fav){
   applyFilterState(fav.state);
-  SELECTION_STORAGE_KEYS.forEach(removeStored);
   saveAllSelections();
   updateResetButtonState();
   // 最愛名稱是使用者自己打的自由文字，不送進 GA（隱私說明寫「不收集個人資料」）；fav.label 只用來在本機去重。
@@ -1257,6 +1299,16 @@ const FAV_RAINBOW_CLASSES = new Map([
   ["cream", "fav-cream"], ["cream-flow", "fav-cream-flow"],
   ["xmas-stripe", "fav-xmas-stripe"],
 ]);
+function applyFavoriteColor(el, color){
+  FAV_RAINBOW_CLASSES.forEach(cls => el.classList.remove(cls));
+  const rainbowClass = FAV_RAINBOW_CLASSES.get(color);
+  if (rainbowClass){
+    el.style.background = "";
+    el.classList.add(rainbowClass);
+  } else {
+    el.style.background = color || "#e8604c";
+  }
+}
 function renderFavorites(){
   updateFavoriteHeart();
   const grid = document.getElementById("favoriteGrid");
@@ -1270,9 +1322,7 @@ function renderFavorites(){
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "fav-item";
-    const rainbowClass = FAV_RAINBOW_CLASSES.get(fav.color);
-    if (rainbowClass) btn.classList.add(rainbowClass);
-    else btn.style.background = fav.color || "#e8604c";
+    applyFavoriteColor(btn, fav.color);
     btn.innerHTML = `<i class="fa-solid fa-${escapeHtml(fav.icon || "heart")}"></i>${escapeHtml(fav.label)}`;
     bindFavoriteLongPress(btn, index, fav);
     grid.appendChild(btn);
@@ -1307,11 +1357,34 @@ function findFavoriteIndex(favs, target, hintIndex){
 }
 const favModalTag = document.getElementById("favModalTag");
 const favModalTagIcon = document.getElementById("favModalTagIcon");
+const favPreviewChip = document.getElementById("favPreviewChip");
+const favPreviewIcon = document.getElementById("favPreviewIcon");
+const favPreviewLabel = document.getElementById("favPreviewLabel");
+const favIconOptions = document.getElementById("favIconOptions");
 const favOrderRow = document.getElementById("favOrderRow");
 const favMoveEarlierBtn = document.getElementById("favMoveEarlierBtn");
 const favMoveLaterBtn = document.getElementById("favMoveLaterBtn");
 const favOrderText = document.getElementById("favOrderText");
 const favDeleteBtn = document.getElementById("favDeleteBtn");
+// 開窗時算好一次預設名稱（未勾分店時 favoriteLabel 會隨機抽詞，快取起來避免清空名稱後每次點圖示／顏色都亂跳）。
+let favDefaultLabel = "";
+function syncFavPreview(){
+  const fallbackIcon = favEdit ? favEdit.target.icon : "star";
+  const fallbackColor = favEdit ? favEdit.target.color : "#e8604c";
+  const icon = checkedFavoriteValue("favIcon", fallbackIcon) || "heart";
+  const color = checkedFavoriteValue("favColor", fallbackColor) || "#e8604c";
+  const label = favNameInput.value.trim() || favDefaultLabel;
+  applyFavoriteColor(favPreviewChip, color);
+  favPreviewIcon.className = `fa-solid fa-${icon}`;
+  favPreviewLabel.textContent = label;
+  // 選中圖示跟著最愛顏色上色；特殊漸層色或深色模式下的炭黑（#2b2b2b）改用高對比的預設墨色。
+  const isDark = document.documentElement.dataset.theme === "dark";
+  const accent = color === "xmas-stripe"
+    ? "#c8453e"
+    : (FAV_RAINBOW_CLASSES.has(color) || (isDark && color === "#2b2b2b") ? "" : color);
+  if (accent) favIconOptions.style.setProperty("--fav-active-color", accent);
+  else favIconOptions.style.removeProperty("--fav-active-color");
+}
 function configureFavoriteModal(){
   const editing = favEdit !== null;
   favModalTag.setAttribute("aria-label", editing ? "編輯最愛" : "新增最愛");
@@ -1378,6 +1451,7 @@ function syncFavNameField(){
     : FAV_NAME_DEFAULT_MAXLENGTH;
   syncFavNameClearBtn();
   syncFavSubmitState();
+  syncFavPreview();
 }
 function openFavoriteEditor(index, fav, chip){
   if (addFavoriteModal.open) return; // 長按與 contextmenu 可能先後觸發，已經開著就不重複開
@@ -1386,6 +1460,7 @@ function openFavoriteEditor(index, fav, chip){
   if (resolved === -1){ renderFavorites(); return; } // 晶片是舊的（別的分頁改過清單）：重畫成最新的，不開視窗
   const target = favs[resolved];
   favEdit = { target, chip, index: resolved, newIndex: resolved, total: favs.length };
+  favDefaultLabel = favoriteLabel(target.state || {});
   checkFavoriteRadio("favIcon", target.icon);
   checkFavoriteRadio("favColor", target.color);
   favNameInput.value = target.label;
@@ -1401,9 +1476,10 @@ document.getElementById("addFavoriteBtn").addEventListener("click", (e) => {
     return;
   }
   favEdit = null;
+  favDefaultLabel = favoriteLabel(currentFilterState());
   configureFavoriteModal();
   ensureFavoriteRadioDefaults();
-  favNameInput.value = favoriteLabel(currentFilterState());
+  favNameInput.value = favDefaultLabel;
   syncFavNameField();
   openModal(addFavoriteModal);
 });
@@ -1415,7 +1491,7 @@ function moveFavEditOrder(delta){
 }
 favMoveEarlierBtn.addEventListener("click", () => moveFavEditOrder(-1));
 favMoveLaterBtn.addEventListener("click", () => moveFavEditOrder(1));
-addFavoriteModal.addEventListener("change", syncFavSubmitState); // 圖示／顏色 radio
+addFavoriteModal.addEventListener("change", () => { syncFavSubmitState(); syncFavPreview(); }); // 圖示／顏色 radio
 // 在最新的清單裡找出正在編輯的那一顆；找不到（開著視窗時被別的分頁改掉或刪掉）就關窗、重畫成最新的，回 -1，不動別顆。
 function resolveFavEditIndex(favs){
   const current = findFavoriteIndex(favs, favEdit.target, favEdit.index);
@@ -1463,6 +1539,12 @@ favDeleteBtn.addEventListener("click", () => {
   setTimeout(() => (chip.isConnected ? collapseChip(chip, renderFavorites) : renderFavorites()), FAV_REMOVE_START_DELAY_MS);
 });
 favNameInput.addEventListener("input", syncFavNameField);
+favNameInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing && !favModalSubmitBtn.disabled){
+    e.preventDefault();
+    favModalSubmitBtn.click();
+  }
+});
 document.getElementById("favNameRandomBtn").addEventListener("click", () => {
   favNameInput.value = randomFunnyFavoriteLabel();
   syncFavNameField();
@@ -1486,7 +1568,7 @@ favModalSubmitBtn.addEventListener("click", () => {
   if (!favEdit){
     const icon = checkedValues("favIcon")[0]; // 新增模式的兩組 radio 一定有選取（ensureFavoriteRadioDefaults）
     const color = checkedValues("favColor")[0];
-    const name = typedName || favoriteLabel(currentFilterState());
+    const name = typedName || favDefaultLabel || favoriteLabel(currentFilterState());
     favs.push({ label: name, icon, color, state: currentFilterState() });
     saveFavorites(favs);
     trackEvent("add_favorite");
@@ -1499,7 +1581,7 @@ favModalSubmitBtn.addEventListener("click", () => {
   const current = resolveFavEditIndex(favs);
   if (current === -1) return;
   const old = favs[current];
-  const name = typedName || favoriteLabel(old.state || {});
+  const name = typedName || favDefaultLabel || favoriteLabel(old.state || {});
   const icon = checkedFavoriteValue("favIcon", old.icon); // 自訂圖示／顏色沒被改就沿用原值
   const color = checkedFavoriteValue("favColor", old.color);
   // 只改名稱／圖示／顏色，state（篩選條件）原封不動；先拿掉、再插到新順序的位置。
@@ -1715,6 +1797,7 @@ if (isVoiceSupported() && navigator.permissions?.query){
 const loadVoiceSearch = createVendorScriptLoader("voice-search.js?v=27", () => !!window.WGVoiceSearch);
 let activeRecognition = null;
 let voiceTimeoutTimer = null;
+let voiceAudioStartTimer = null;
 const VOICE_RECOGNITION_TIMEOUT_MS = 6000;
 // iOS 錄音路徑（useRecorderVoice）：一次最長錄 7 秒（太短會把講兩個條件的一句話無聲截斷——一句話約 3～4 秒、再扣掉開口前的停頓；
 // 太長則逼近 Worker 的 256KB 上傳上限；它同時是成本與上傳量的天花板，也是沒再點一下時要等的時間）；
@@ -1816,6 +1899,8 @@ function hideVoiceTooltip(){
 // 取名特意跟 resetVoiceUI() 分開（不是「reset」系列），避免以後有人誤以為它也會解鎖/收尾。
 function clearRecognitionSession(){
   clearTimeout(voiceTimeoutTimer);
+  clearTimeout(voiceAudioStartTimer);
+  voiceAudioStartTimer = null;
   activeRecognition = null;
   hideVoiceTooltip();
 }
@@ -1982,12 +2067,15 @@ function cancelRecorderSession(){
   stopRecorderSession(session);
   releaseRecorderStream(session);
 }
-async function startRecorderVoiceSearch(){
+function beginVoiceStarting(){
   voiceRecognitionState = "starting";
   setVoiceRecordingLock(true);
   refreshSubmitIcon();
   showVoicePreparingTooltip();
-  loadVoiceSearch().catch((e) => console.error("voice-search.js 載入失敗", e)); // 跟錄音平行載入，不等它
+  loadVoiceSearch().catch((e) => console.error("voice-search.js 載入失敗", e)); // 跟錄音／聆聽平行載入，不等它
+}
+async function startRecorderVoiceSearch(){
+  beginVoiceStarting();
   // 順便預熱上傳要用的 token（同樣不等它）：token 還新就是 no-op，過期了就讓換發跟錄音重疊，不用等錄完才打 /issueToken。
   getQueryToken().catch(() => {});
   const session = { stream: null, recorder: null };
@@ -2065,8 +2153,8 @@ async function transcribeVoiceBlob(blob){
   let res;
   let data = null;
   try{
-    res = await post(await getQueryToken());
-    if (res.status === 401) res = await post((await fetchFreshQueryToken()).token); // token 過期：換新的重試一次
+    res = await post(await getQueryToken(controller.signal));
+    if (res.status === 401) res = await post((await fetchFreshQueryToken(controller.signal)).token); // token 過期：換新的重試一次
     // 讀回應內容也要留在逾時（abort signal）的保護裡：回應標頭來了、body 卻一直讀不完的話，
     // 放在 finally 之後讀就沒有任何逾時，語音會一直停在「辨識中」、篩選全被鎖住，只能重新整理頁面。
     if (res.ok){
@@ -2074,6 +2162,7 @@ async function transcribeVoiceBlob(blob){
       catch(e){ if (e?.name === "AbortError") throw e; /* 不是 JSON：當成沒有文字，下面回空字串 */ }
     }
   } catch(e){
+    if (e instanceof QueryRateLimitedError) throw new VoiceFailure("rate-limited", "操作太頻繁，請稍後再試");
     console.error("語音上傳失敗", e);
     throw new VoiceFailure("upload-failed", "網路連線異常，請再試一次");
   } finally {
@@ -2102,11 +2191,7 @@ function startVoiceSearch(){
   }
   // "starting" 從點下麥克風這一刻就生效（不是等 onstart）：micEligible() 立刻變 false，
   // 按鈕與 checkbox 也立刻鎖住，雙重防止瀏覽器權限視窗還沒回應時再點一次造成同時兩個 session。
-  voiceRecognitionState = "starting";
-  setVoiceRecordingLock(true);
-  refreshSubmitIcon();
-  showVoicePreparingTooltip();
-  loadVoiceSearch().catch((e) => console.error("voice-search.js 載入失敗", e)); // 跟聆聽平行載入，不等它
+  beginVoiceStarting();
   // 每次都 new 全新物件：曾經試過共用同一個物件的實驗，驗證對「麥克風叫不醒」這個問題沒有幫助
   // （見 abortActiveRecognition() 的說明），退回最簡單的寫法。
   const recognition = new SpeechRecognitionCtor();
@@ -2136,8 +2221,9 @@ function startVoiceSearch(){
     showVoiceTooltip();
     refreshSubmitIcon();
     trackEvent("start_voice_search", {}); // 這裡才是真的確認開始聆聽；start() 呼叫失敗不算「開始聆聽」
-    setTimeout(() => {
-      if (audioStarted || settled) return; // 已經真的在收音，或已經被其他路徑處理過，不用再管
+    clearTimeout(voiceAudioStartTimer);
+    voiceAudioStartTimer = setTimeout(() => {
+      if (audioStarted || settled || activeRecognition !== recognition) return; // 已經真的在收音，或已經被其他路徑收尾／切背景重設，不用再管
       settled = true;
       resetVoiceUI();
       reportVoiceFailure("mic-silent", "麥克風目前無法使用，請重新整理頁面再試");
@@ -2233,6 +2319,10 @@ const notifyPermissionText = document.getElementById("notifyPermissionText");
 const NOTIFY_PERMISSION_TEXT_NORMAL = "需要允許通知權限。";
 const NOTIFY_PERMISSION_TEXT_BLOCKED = "通知權限已被封鎖，<br>請至裝置設定手動開啟通知權限。";
 function openReminderModal(bell){
+  if (typeof Notification === "undefined"){
+    showPillWarning(bell, "此瀏覽器不支援推播通知");
+    return;
+  }
   pendingReminderBell = bell;
   const permission = Notification.permission;
   document.getElementById("remindLeadField").classList.toggle("hidden", permission === "denied");
@@ -2331,7 +2421,10 @@ function runGeoFilter(radiusKm){
           .map(([slug]) => slug)
       );
       document.querySelectorAll('input[name="branch"]').forEach(input => {
-        if (matchedSlugs.has(input.value)) input.checked = true;
+        if (matchedSlugs.has(input.value)){
+          input.checked = true;
+          expandZoneForBranchInput(input);
+        }
       });
       saveSelection("branch");
       updateResetButtonState();
@@ -2532,19 +2625,28 @@ function withRetryTimeout(queryFactory, retryAfterMs, giveUpAfterMs){
 // /queryClasses 要帶一個短效 token 才能查（防止非瀏覽器直接爬 API，見 worker/src/index.js
 // 的 issueQueryToken/verifyQueryToken），這裡快取起來，快過期或還沒拿過才重新要一張。
 let cachedQueryToken = null; // { token, exp } | null
-async function fetchFreshQueryToken(){
-  const res = await fetch(`${WORKER_BASE}/issueToken`);
-  // 跟 queryClassesOnce 一樣分開處理：被限流與伺服器錯誤不能顯示成「網路連線異常」。
-  if (res.status === 429) throw new QueryRateLimitedError();
-  if (!res.ok) throw new QueryHttpError(res.status);
-  const { token } = await res.json();
-  const payload = JSON.parse(atob(token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")));
-  cachedQueryToken = { token, exp: payload.exp };
-  return cachedQueryToken;
+let inFlightTokenPromise = null;
+async function fetchFreshQueryToken(signal){
+  // 沒帶獨立 AbortSignal 時共用進行中的請求，避免頁面載入預熱與第一次查詢／錄音併發打兩次 /issueToken。
+  if (!signal && inFlightTokenPromise) return inFlightTokenPromise;
+  const run = (async () => {
+    const res = await fetch(`${WORKER_BASE}/issueToken`, signal ? { signal } : undefined);
+    // 跟 queryClassesOnce 一樣分開處理：被限流與伺服器錯誤不能顯示成「網路連線異常」。
+    if (res.status === 429) throw new QueryRateLimitedError();
+    if (!res.ok) throw new QueryHttpError(res.status);
+    const { token } = await res.json();
+    const payload = JSON.parse(atob(token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")));
+    cachedQueryToken = { token, exp: payload.exp };
+    return cachedQueryToken;
+  })();
+  if (signal) return run;
+  inFlightTokenPromise = run;
+  try { return await run; }
+  finally { if (inFlightTokenPromise === run) inFlightTokenPromise = null; }
 }
-async function getQueryToken(){
+async function getQueryToken(signal){
   if (cachedQueryToken && cachedQueryToken.exp > Date.now() + 5000) return cachedQueryToken.token;
-  return (await fetchFreshQueryToken()).token;
+  return (await fetchFreshQueryToken(signal)).token;
 }
 
 async function queryClassesOnce(state){
@@ -2705,8 +2807,11 @@ function renderScheduleResults(rows, onlyTeacher){
     line.appendChild(content);
     if (pwaInstalled){
       const bell = document.createElement("i");
-      const key = reminderKeyFromFields(c.branchSlug, c.dayOfWeek, c.startTime, c.className, c.teacherName);
-      const existing = registeredReminders.get(key);
+      const classDate = row.flagged ? c.date : "";
+      const existing = findRegisteredReminder({
+        branchSlug: c.branchSlug, dayOfWeek: c.dayOfWeek, startTime: c.startTime,
+        className: c.className, teacherName: c.teacherName, classDate, rowDate: c.date,
+      });
       bell.className = "fa-solid bell-icon" + (existing ? " fa-bell-slash armed" : " fa-bell");
       bell.dataset.exportExclude = ""; // 下載圖片時排除（見 downloadImageBtn 的 ignoreElements）
       bell.dataset.branchSlug = c.branchSlug;
@@ -2716,6 +2821,8 @@ function renderScheduleResults(rows, onlyTeacher){
       bell.dataset.roomName = c.roomName;
       bell.dataset.dayOfWeek = c.dayOfWeek;
       bell.dataset.startTime = c.startTime;
+      bell.dataset.rowDate = c.date;
+      if (classDate) bell.dataset.classDate = classDate;
       if (existing) bell.dataset.reminderId = existing.id;
       line.appendChild(bell);
       setResultRowNotifyLine(bell, existing);
@@ -2960,7 +3067,7 @@ document.getElementById("filterForm").addEventListener("submit", (e) => {
 document.getElementById("backBtn").addEventListener("click", showFilterView);
 
 // 複製文字到剪貼簿，成功/失敗都在按鈕上方顯示提示。
-function copyTextWithToast(text, btn, successMessage){
+function copyTextWithToast(text, btn, successMessage, { iconClass, onSuccess } = {}){
   // navigator.clipboard 不存在（舊的 WebView、非安全環境）時 writeText 會「同步」丟 TypeError，接不到 .catch，
   // 使用者什麼提示都看不到；包進 try 轉成失敗的 Promise，才會走下面的失敗提示。
   // 不能改成 Promise.resolve().then(() => writeText()) 延後呼叫：iOS Safari 要求剪貼簿寫入發生在點擊的同步呼叫鏈裡。
@@ -2968,8 +3075,14 @@ function copyTextWithToast(text, btn, successMessage){
   try { write = navigator.clipboard.writeText(text); }
   catch(e){ write = Promise.reject(e); }
   write
-    .then(() => showPillWarning(btn, successMessage))
-    .catch(() => showPillWarning(btn, "複製失敗，請手動選取"));
+    .then(() => {
+      showPillWarning(btn, successMessage, iconClass);
+      onSuccess?.();
+    })
+    .catch((err) => {
+      console.error(err);
+      showPillWarning(btn, "複製失敗，請手動選取");
+    });
 }
 function formatResultBody({ c }){
   return `${c.branchName} 週${WEEKDAY_LABEL[c.dayOfWeek]} ${c.startTime} ${c.className} ${c.teacherName}`;
@@ -3231,7 +3344,7 @@ const NEWYEAR_FADE_MS = 1200; // 白↔黑漸變的秒數
 const NEWYEAR_LOAD_TIMEOUT_MS = 3000;
 const newYearActive = xmasParams.get("newyear") === "1"
   || (taipeiNowStamp() >= NEWYEAR_START && taipeiNowStamp() < NEWYEAR_END);
-const loadNewYearFireworks = createVendorScriptLoader("newyear-fireworks.js?v=6", () => !!window.WGFireworks);
+const loadNewYearFireworks = createVendorScriptLoader("newyear-fireworks.js?v=7", () => !!window.WGFireworks);
 let newYearTempDark = false; // 目前的深色是不是我們暫時切的
 // 淺色↔深色漸變：沿用主題切換的 theme-switching（style.css），只是把淡入淡出的秒數用 --theme-fade 拉長；
 // 全站顏色（含還蓋著的載入遮罩底色與那四塊色塊）一起變，所以看起來是整個畫面由白變黑。
@@ -3287,8 +3400,7 @@ async function init(){
   const urlState = getUrlFilterState();
   // 星期/時段/教室類型的選項是固定的，已經寫死在 index.html（同分店清單那次的做法），
   // 不用再用 JS 重新產生 pill，避免頁面剛載入、JS 還沒跑完時 fieldset 是空的造成 CLS。
-  restoreFilterGroups(urlState, ["day"]);
-  restoreFilterGroups(urlState, ["time"]);
+  restoreFilterGroups(urlState, ["day", "time"]);
 
   if (urlState) applyStateToInputs(urlState, ["room"]);
   else if (readStored(selectionKey("room"))) applySavedSelection("room");

@@ -115,3 +115,14 @@ export function postTeamsCard(env, body) {
     }),
   });
 }
+
+// 排程告警專用：未設定 webhook 就靜默略過，發送失敗或非 2xx 只記 log、絕不拋出例外中斷排程。
+export async function sendTeamsAlert(env, body, label) {
+  if (!env.TEAMS_WEBHOOK_URL) return;
+  try {
+    const res = await postTeamsCard(env, body);
+    if (!res.ok) console.error(`${label} Teams webhook responded with error`, res.status, await res.text());
+  } catch (e) {
+    console.error(`${label} Teams webhook failed`, e);
+  }
+}

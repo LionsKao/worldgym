@@ -1,5 +1,5 @@
 import BRANCHES from "./branches-seed.js";
-import { nowTaiwanIso, todayIsoTaipei, addDaysIso, pad2, fnv1aHex, SCRAPER_USER_AGENT, OFFICIAL_SITE_TIMEOUT_MS, postTeamsCard } from "./util.js";
+import { nowTaiwanIso, todayIsoTaipei, addDaysIso, pad2, fnv1aHex, SCRAPER_USER_AGENT, OFFICIAL_SITE_TIMEOUT_MS, sendTeamsAlert } from "./util.js";
 
 const SCHEDULE_DAYS_AHEAD = 13;
 // 查詢端（queryClasses.js 的 NORMAL_DAYS_AHEAD = 6）只看「今天到 +6 天」的正常班，
@@ -85,6 +85,7 @@ function transformRawClass(raw, branchSlug, branchName, scrapedAt = nowTaiwanIso
   const teacherEmpNo = (raw.teacher_emp_no || "").trim();
   const startTime = (raw.class_stime || "").replace(":", "");
   const dateObj = new Date(raw.class_date);
+  if (Number.isNaN(dateObj.getTime())) return null;
   const date = formatDateIso(dateObj);
   const roomName = normalizeRoomName(raw.room_name);
 
@@ -158,7 +159,8 @@ async function replaceBranchClasses(db, branchSlug, transformed, scrapedAt) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
           branchName = excluded.branchName, teacherName = excluded.teacherName, teacherEmpNo = excluded.teacherEmpNo,
-          roomName = excluded.roomName, isSubstitute = excluded.isSubstitute, scrapedAt = excluded.scrapedAt`
+          roomName = excluded.roomName, isSubstitute = excluded.isSubstitute, scrapedAt = excluded.scrapedAt
+         WHERE excluded.scrapedAt >= classes.scrapedAt`
       )
       .bind(c.id, c.branchSlug, c.branchName, c.date, c.dayOfWeek, c.startTime, c.startHour, c.className, c.teacherName, c.teacherEmpNo, c.roomName, c.isSubstitute, c.scrapedAt)
   );
@@ -320,7 +322,6 @@ function describeScrapeProblem(summary) {
 }
 
 async function notifyScrapeProblem(env, reason, errors = []) {
-  if (!env.TEAMS_WEBHOOK_URL) return;
   const body = [
     { type: "TextBlock", text: "課表查詢網站：自動重抓課表有問題", weight: "bolder", wrap: true },
     { type: "TextBlock", text: `${reason}。網站照常運作，但課表可能不是最新的（抓取失敗的分店保留舊資料）。下一輪排程（每天台灣時間 03:00、17:00）會自動再試，也可以到後台手動重抓。`, wrap: true },
@@ -330,13 +331,7 @@ async function notifyScrapeProblem(env, reason, errors = []) {
     if (errors.length > SCRAPE_ALERT_MAX_ERRORS_SHOWN) lines.push(`…還有 ${errors.length - SCRAPE_ALERT_MAX_ERRORS_SHOWN} 間`);
     body.push({ type: "TextBlock", text: lines.join("\n"), wrap: true });
   }
-  try {
-    const res = await postTeamsCard(env, body);
-    if (!res.ok) console.error("scrape alert Teams webhook responded with error", res.status, await res.text());
-  } catch (e) {
-    // 通知失敗不能讓排程本身出錯（逾時、連不上都只記 log）。
-    console.error("scrape alert Teams webhook failed", e);
-  }
+  await sendTeamsAlert(env, body, "scrape alert");
 }
 
 // 每日排程的入口：跑整輪爬蟲，再依結果決定要不要通知。回傳 runScrape 的摘要（丟例外時回 null）。

@@ -90,11 +90,11 @@ CREATE TABLE ads (
 CREATE INDEX idx_ads_active ON ads(enabled, startAt, endAt);
 
 INSERT INTO ads (id, text, url, startAt, endAt, enabled, sortOrder, advertiser) VALUES
-  ('ad-1', '📍 大安黃金地段 1 樓免爬樓！質感時尚裝潢與獨立衛浴，輕鬆享受便利生活！ ✨', 'https://www.dd-room.com/object/wkx02awwk4xntjhk', '2026-01-01T00:00:00Z', '2027-12-31T23:59:59Z', 1, 0, 'dawson'),
-  ('ad-2', '🌿 坐落大安區四維路，兼具靜謐與便利的 1 樓時尚獨衛套房，質感生活隨時開啟！ 🛋️', 'https://www.dd-room.com/object/wkx02awwk4xntjhk', '2026-01-01T00:00:00Z', '2027-12-31T23:59:59Z', 1, 1, 'dawson'),
-  ('ad-3', '🔑 台北大安區精緻 6 坪獨立衛浴套房，一樓出入順暢、機能滿分，優質租屋首選！ 💯', 'https://www.dd-room.com/object/wkx02awwk4xntjhk', '2026-01-01T00:00:00Z', '2027-12-31T23:59:59Z', 1, 2, 'dawson'),
-  ('ad-4', '🏋️‍♂️ 健身｜黝黑｜陽光生活 🏡 新莊公園旁｜質感自住獨立空間 💫 保持開放心態，探索各種關係的無限可能 ✨ 📩 DMs are open, 歡迎私訊聊天！💬', 'https://www.instagram.com/e713300', '2026-01-01T00:00:00Z', '2027-12-31T23:59:59Z', 1, 3, 'e713300'),
-  ('ad-5', '一句話，找到你想上的課——【世界健忘中心】，課表不用翻，直接問就好。', 'https://worldforgetful.tw/schedule-query', '2026-08-17T00:00:00Z', '2099-12-31T23:59:59Z', 1, 4, 'cp');
+  ('ad-1', '📍 大安黃金地段 1 樓免爬樓！質感時尚裝潢與獨立衛浴，輕鬆享受便利生活！ ✨', 'https://www.dd-room.com/object/wkx02awwk4xntjhk', '2026-01-01T00:00:00+08:00', '2027-12-31T23:59:59+08:00', 1, 0, 'dawson'),
+  ('ad-2', '🌿 坐落大安區四維路，兼具靜謐與便利的 1 樓時尚獨衛套房，質感生活隨時開啟！ 🛋️', 'https://www.dd-room.com/object/wkx02awwk4xntjhk', '2026-01-01T00:00:00+08:00', '2027-12-31T23:59:59+08:00', 1, 1, 'dawson'),
+  ('ad-3', '🔑 台北大安區精緻 6 坪獨立衛浴套房，一樓出入順暢、機能滿分，優質租屋首選！ 💯', 'https://www.dd-room.com/object/wkx02awwk4xntjhk', '2026-01-01T00:00:00+08:00', '2027-12-31T23:59:59+08:00', 1, 2, 'dawson'),
+  ('ad-4', '🏋️‍♂️ 健身｜黝黑｜陽光生活 🏡 新莊公園旁｜質感自住獨立空間 💫 保持開放心態，探索各種關係的無限可能 ✨ 📩 DMs are open, 歡迎私訊聊天！💬', 'https://www.instagram.com/e713300', '2026-01-01T00:00:00+08:00', '2027-12-31T23:59:59+08:00', 1, 3, 'e713300'),
+  ('ad-5', '一句話，找到你想上的課——【世界健忘中心】，課表不用翻，直接問就好。', 'https://worldforgetful.tw/schedule-query', '2026-08-17T00:00:00+08:00', '2099-12-31T23:59:59+08:00', 1, 4, 'cp');
 
 -- 廣告曝光/點擊事件記錄。每次曝光或點擊各寫一列，不做聚合，
 -- 方便未來要依時間區間篩選時直接 WHERE createdAt BETWEEN ...，不用改 schema。

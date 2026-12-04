@@ -172,26 +172,23 @@ function check(c, actual){
     course: c.course ?? [],
     teacher: c.teacher ?? [],
   };
-  Object.entries(expectState).forEach(([name, want]) => {
-    const got = state[name] ?? [];
-    if (!sameSet(got, want)){
-      const show = name === "branch" ? showBranches : (v) => v;
-      problems.push(`${name}：實際 [${show(sortedUnique(got)).join("、")}]，預期 [${show(sortedUnique(want)).join("、")}]`);
-    }
-  });
+  const compareGroups = (expected, actualObj, prefix = "") => {
+    Object.entries(expected).forEach(([name, want]) => {
+      const got = actualObj?.[name] ?? [];
+      if (!sameSet(got, want)){
+        const show = name === "branch" ? showBranches : (v) => v;
+        problems.push(`${prefix}${name}：實際 [${show(sortedUnique(got)).join("、")}]，預期 [${show(sortedUnique(want)).join("、")}]`);
+      }
+    });
+  };
+  compareGroups(expectState, state);
   if (c.named){
     const wantNamed = {
       branch: (c.named.branch ?? []).flatMap(expandBranch),
       course: c.named.course ?? [],
       teacher: c.named.teacher ?? [],
     };
-    Object.entries(wantNamed).forEach(([name, want]) => {
-      const got = actual.call.named?.[name] ?? [];
-      if (!sameSet(got, want)){
-        const show = name === "branch" ? showBranches : (v) => v;
-        problems.push(`named.${name}：實際 [${show(sortedUnique(got)).join("、")}]，預期 [${show(sortedUnique(want)).join("、")}]`);
-      }
-    });
+    compareGroups(wantNamed, actual.call.named, "named.");
   }
   if (c.hit){
     const got = (actual.spans ?? []).map(([s, e]) => c.say.slice(s, e));

@@ -30,8 +30,6 @@
     running = true;
     const small = !!(options && options.small); // 手機：粒子少一點
     const onDone = options && options.onDone; // 整輪放完、畫面層拿掉之後呼叫
-    const palette = COLORS;
-    const accentColor = ACCENT_COLOR;
 
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
@@ -65,20 +63,20 @@
         x0: x + rand(-25, 25), x1: x,
         y0: height + 10, y1: rand(height * 0.1, height * 0.38),
         t: 0, duration: rand(0.55, 0.8),
-        color: pick(palette), trail: [],
+        color: pick(COLORS), trail: [],
       });
     }
 
     function addSpark(x, y, angle, speed, color, radius, life, gravity, extra){
       sparks.push(Object.assign({
         x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        color, radius, life, age: 0, gravity, accent: false, streak: false,
+        color, radius, life, age: 0, gravity, streak: false,
       }, extra));
     }
 
     function addAccents(x, y, speed){
       for (let i = 0; i < 4; i++){
-        addSpark(x, y, rand(0, Math.PI * 2), speed * rand(0.3, 0.95), accentColor, rand(2.6, 3.6), rand(1.3, 1.9), 20, { accent: true });
+        addSpark(x, y, rand(0, Math.PI * 2), speed * rand(0.3, 0.95), ACCENT_COLOR, rand(2.6, 3.6), rand(1.3, 1.9), 20);
       }
     }
 
@@ -96,7 +94,7 @@
         addAccents(x, y, speed);
       } else if (kind < 0.8){
         // 牡丹：填滿的球，速度從慢到快都有，帶短拖尾；四成機率內圈換另一個顏色
-        const inner = Math.random() < 0.4 ? pick(palette) : color;
+        const inner = Math.random() < 0.4 ? pick(COLORS) : color;
         const count = small ? 36 : 44;
         for (let i = 0; i < count; i++){
           const v = speed * rand(0.2, 1);

@@ -50,7 +50,7 @@ async function forbiddenResponse(context) {
 // 不該被公開讀取：後端原始碼與設定、專案文件、工具設定檔、點開頭的檔案（.gitignore、.claude/ …）。
 // 一律回 404，跟「這個路徑不存在」看起來一樣；不看 UA 也不看 IP（爬蟲也不該抓到）。
 // 路徑先 decode 再比對，避免用 /%77orker/ 這類百分比編碼繞過。
-const BLOCKED_TOP_DIRS = new Set(["worker", "hosting", "functions", "docs", "node_modules"]);
+const BLOCKED_TOP_DIRS = new Set(["worker", "hosting", "functions", "docs", "node_modules", "unused", "private"]);
 function isBlockedPath(pathname) {
   let decoded;
   try {
