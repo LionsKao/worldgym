@@ -267,6 +267,9 @@ async function ensurePushSubscription(){
 
 // 課表通知：登記狀態存這個 Map，id -> { id, branchSlug, ..., classAt, remindAt, remindMinutes }（來自 /myReminders 或剛登記完的回應）。
 const registeredReminders = new Map();
+// 避免冷啟動背景預載（preloadRegisteredReminders）晚到時，把使用者期間已取消或剛由通知頁更新過的狀態倒退覆寫。
+const cancelledReminderIds = new Set();
+let reminderListSyncSeq = 0;
 // 代課列有指定 classDate（只比對該實際日期），固定班表比對本週或下週同一天（避免 8–14 天後的代課提醒跟固定班互相撞到）。
 function findRegisteredReminder({ branchSlug, dayOfWeek, startTime, className, teacherName, classDate, rowDate }){
   const dayNum = Number(dayOfWeek);
@@ -383,6 +386,7 @@ async function registerReminderForBell(bell, remindMinutes){
       ...(bell.dataset.classDate ? { classDate: bell.dataset.classDate } : {}),
     };
     const data = await readJsonOrThrow(await postJson("/registerReminder", body));
+    cancelledReminderIds.delete(data.id);
     registeredReminders.set(data.id, { ...body, id: data.id, classAt: data.classAt, remindAt: data.remindAt, remindMinutes: data.remindMinutes });
     syncResultBellsToRegistered();
     trackEvent("register_reminder", { class_name: bell.dataset.className, teacher_name: bell.dataset.teacherName, lead_minutes: remindMinutes });
@@ -415,7 +419,10 @@ async function cancelReminderForBell(bell){
   try{
     const id = bell.dataset.reminderId;
     await cancelReminderRequest(id);
-    if (id) registeredReminders.delete(id);
+    if (id){
+      cancelledReminderIds.add(id);
+      registeredReminders.delete(id);
+    }
     syncResultBellsToRegistered();
     trackEvent("cancel_reminder", { class_name: bell.dataset.className, teacher_name: bell.dataset.teacherName, source: "result_bell" });
   } catch(e){
@@ -455,15 +462,16 @@ async function renderReminderList(){
     if (grid.children.length === 0) grid.innerHTML = REMINDER_ERROR_HTML;
     return;
   }
+  reminderListSyncSeq++;
   registeredReminders.clear();
   list.forEach((r) => registeredReminders.set(r.id, r));
   syncResultBellsToRegistered();
 
-  grid.replaceChildren();
   if (list.length === 0){
-    grid.insertAdjacentHTML("beforeend", REMINDER_EMPTY_HTML);
+    grid.innerHTML = REMINDER_EMPTY_HTML;
     return;
   }
+  const fragment = document.createDocumentFragment();
   list.forEach((r) => {
     const row = document.createElement("div");
     row.className = "result-row reminder-row";
@@ -487,8 +495,9 @@ async function renderReminderList(){
     const bell = document.createElement("i");
     bell.className = "fa-solid fa-bell-slash reminder-cancel-bell";
     row.appendChild(bell);
-    grid.appendChild(row);
+    fragment.appendChild(row);
   });
+  grid.replaceChildren(fragment);
 }
 document.getElementById("reminderGrid").addEventListener("click", async (e) => {
   const bell = e.target.closest(".reminder-cancel-bell");
@@ -499,6 +508,7 @@ document.getElementById("reminderGrid").addEventListener("click", async (e) => {
   try{
     await cancelReminderRequest(id);
     const cancelledReminder = registeredReminders.get(id) || null;
+    if (id) cancelledReminderIds.add(id);
     registeredReminders.delete(id);
     syncResultBellsToRegistered();
     trackEvent("cancel_reminder", { class_name: cancelledReminder?.className, teacher_name: cancelledReminder?.teacherName, source: "reminder_list" });
@@ -528,11 +538,18 @@ document.getElementById("reminderGrid").addEventListener("click", async (e) => {
 // 讓一開始查詢課表結果時鈴鐺就能正確顯示黃色,不用先跑去「通知」清單那邊才會同步。
 async function preloadRegisteredReminders(){
   if (!canLoadReminders()) return;
+  const seq = reminderListSyncSeq;
   try{
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
-    (await fetchMyReminders(sub.endpoint)).forEach((r) => registeredReminders.set(r.id, r));
+    const list = await fetchMyReminders(sub.endpoint);
+    if (seq !== reminderListSyncSeq) return; // 期間通知頁已拉回更新的完整清單，略過過期預載
+    list.forEach((r) => {
+      if (!cancelledReminderIds.has(r.id) && !registeredReminders.has(r.id)){
+        registeredReminders.set(r.id, r);
+      }
+    });
   } catch(e){
     console.error(e);
   }
@@ -626,17 +643,27 @@ function makePill(name, value, label, checked){
   return wrap;
 }
 
+// 動態產生的篩選 grid（課程、老師）快取 pill 陣列，搜尋打字時不用每個按鍵都重新 querySelectorAll 掃 1,000+ 個節點。
+const gridPillsCache = new Map();
+function getGridPills(grid){
+  return gridPillsCache.get(grid.id) || [...grid.querySelectorAll(".pill")];
+}
 function renderGrid(containerId, name, options){
   const grid = document.getElementById(containerId);
   grid.querySelectorAll(".pill, .empty-hint").forEach(el => el.remove());
   if (options.length === 0){
+    gridPillsCache.set(containerId, []);
     grid.insertAdjacentHTML("beforeend", '<span class="empty-hint">目前沒有資料</span>');
     return;
   }
   const fragment = document.createDocumentFragment();
+  const pills = [];
   options.forEach(opt => {
-    fragment.appendChild(makePill(name, opt.value, opt.label, opt.checked));
+    const pill = makePill(name, opt.value, opt.label, opt.checked);
+    pills.push(pill);
+    fragment.appendChild(pill);
   });
+  gridPillsCache.set(containerId, pills);
   grid.appendChild(fragment);
 }
 
@@ -668,17 +695,27 @@ function sortByClickCount(items, key) {
   const counts = getClickCounts(key);
   return items.toSorted((a, b) => (counts[b] || 0) - (counts[a] || 0));
 }
-// 把 container 底下的 .pill 依點擊次數由多到少重排（常用的排前面）：搬動既有節點，不重新產生 DOM。
-// 每個 pill 只讀一次它的 input 值（排序時不再重複 querySelector；老師有一千多個 pill），順序沒變就不搬。
+// 把 container 底下的 .pill 依點擊次數由多到少重排（常用的排前面）：只搬動「點擊次數 > 0」的少數節點到最前面，
+// 零點擊的節點維持原順序不動（老師有一千多個 pill，平常只點過幾位，省掉上千次 appendChild）；
+// 插在第一個零點擊 pill 之前，也會自動保留分店區最前面的「xx全選」按鈕位置。
 // counts：選填，已經解析好的次數表；同一個 key 要重排好幾個容器時（分店的各個分區）傳進來，不用每個容器各解析一次。
 function reorderPillsByClicks(container, key, counts = getClickCounts(key)){
   const pills = [...container.querySelectorAll(".pill")];
-  const ranked = pills
-    .map(pill => [pill, counts[pill.querySelector("input").value] || 0])
-    .sort((a, b) => b[1] - a[1])
-    .map(([pill]) => pill);
-  if (ranked.every((pill, i) => pill === pills[i])) return;
-  ranked.forEach(pill => container.appendChild(pill));
+  if (pills.length <= 1) return;
+  const clicked = [];
+  for (const pill of pills){
+    const c = counts[pill.querySelector("input").value] || 0;
+    if (c > 0) clicked.push([pill, c]);
+  }
+  if (clicked.length === 0) return;
+  clicked.sort((a, b) => b[1] - a[1]);
+  const ordered = clicked.map(([pill]) => pill);
+  if (ordered.every((pill, i) => pill === pills[i])) return;
+  const movedSet = new Set(ordered);
+  const anchor = pills.find(pill => !movedSet.has(pill)) || null;
+  const fragment = document.createDocumentFragment();
+  ordered.forEach(pill => fragment.appendChild(pill));
+  container.insertBefore(fragment, anchor);
 }
 
 // 分店 pill、1/3/5km 距離按鈕、全選按鈕都已經寫死在 index.html 裡（不是用 JS 動態產生），
@@ -733,8 +770,7 @@ function initBranchGrid(){
   function selectAllAndExpand(inputs, trackLabel, zoneName){
     inputs.forEach(input => { input.checked = true; });
     saveSelection("branch");
-    updateResetButtonState();
-    updateSubmitState();
+    syncFilterButtons();
     trackEvent("select_all_branch", { city_name: trackLabel });
 
     const zoneToggle = zoneToggles[zoneName];
@@ -815,8 +851,10 @@ function pillLabelText(pill){
 // 這個判斷要跟 style.css 裡那個 @supports 的條件完全一樣。
 // 搜尋框輸入、點「展開」按鈕、返回篩選頁時的收合（collapseFilterSections）都走這一個，btn 可以是 null。
 const COLLAPSIBLE_USES_CSS_SIZE = CSS.supports("height", "calc-size(auto, min(size, 160px))");
-function setSectionExpanded(wrap, btn, expanding){
-  wrap.style.maxHeight = expanding && !COLLAPSIBLE_USES_CSS_SIZE ? wrap.scrollHeight + "px" : "";
+// useCssLimit=true（搜尋打字中）：不支援 calc-size() 的瀏覽器清掉 inline max-height、交給 CSS .expanded（3000px），
+// 避免剛改完上千顆 pill 的 display 就同步讀 scrollHeight 造成強制 reflow。
+function setSectionExpanded(wrap, btn, expanding, { useCssLimit = false } = {}){
+  wrap.style.maxHeight = expanding && !COLLAPSIBLE_USES_CSS_SIZE && !useCssLimit ? wrap.scrollHeight + "px" : "";
   wrap.classList.toggle("expanded", expanding);
   btn?.classList.toggle("expanded", expanding);
   btn?.setAttribute("aria-expanded", expanding);
@@ -824,6 +862,33 @@ function setSectionExpanded(wrap, btn, expanding){
 document.querySelectorAll(".section-search").forEach(input => {
   if (!input.dataset.searchFor) return;
   const clearBtn = input.closest(".search-wrap")?.querySelector(".search-clear");
+  const grid = document.getElementById(input.dataset.searchFor);
+  const wrapId = input.dataset.collapsible;
+  const wrap = wrapId ? document.getElementById(wrapId) : null;
+  const moreBtn = wrapId ? document.querySelector(`.more-btn[data-target="${wrapId}"]`) : null;
+  let filterRaf = 0;
+  let overflowFixTimer = null;
+  const applySearchFilter = () => {
+    filterRaf = 0;
+    const text = input.value.trim().toLowerCase();
+    const pills = getGridPills(grid);
+    for (let i = 0; i < pills.length; i++){
+      const pill = pills[i];
+      const shouldHide = text !== "" && !pillLabelText(pill).includes(text);
+      if (pill.classList.contains("hidden") !== shouldHide) pill.classList.toggle("hidden", shouldHide);
+    }
+    if (!wrap) return;
+    clearTimeout(overflowFixTimer);
+    setSectionExpanded(wrap, moreBtn, text !== "", { useCssLimit: true });
+    // 不支援 calc-size() 時若單字搜尋結果極多超過 CSS 的 3000px，等打字停頓 180ms 後才補量一次實際高度，不阻塞按鍵當下。
+    if (text !== "" && !COLLAPSIBLE_USES_CSS_SIZE){
+      overflowFixTimer = setTimeout(() => {
+        if (wrap.classList.contains("expanded") && wrap.scrollHeight > 3000){
+          wrap.style.maxHeight = wrap.scrollHeight + "px";
+        }
+      }, 180);
+    }
+  };
   // 這個搜尋框在 #filterForm 裡，按 Enter（手機鍵盤的「前往」）會觸發表單送出；沒勾任何篩選時，送出等於按下麥克風
   // （見 filterForm 的 submit 監聽器），使用者只是想搜尋名字，卻突然開始錄音／跳出麥克風權限視窗。這時改成只收起鍵盤；
   // 已經有勾選時維持原本的 Enter 就查詢。輸入法組字中的 Enter 是「確認選字」，不能攔。
@@ -833,15 +898,13 @@ document.querySelectorAll(".section-search").forEach(input => {
     input.blur();
   });
   input.addEventListener("input", () => {
-    const grid = document.getElementById(input.dataset.searchFor);
-    const text = input.value.trim().toLowerCase();
     clearBtn?.classList.toggle("visible", input.value !== "");
-    grid.querySelectorAll(".pill").forEach(pill => {
-      pill.classList.toggle("hidden", text !== "" && !pillLabelText(pill).includes(text));
-    });
-    const wrapId = input.dataset.collapsible;
-    if (!wrapId) return;
-    setSectionExpanded(document.getElementById(wrapId), document.querySelector(`.more-btn[data-target="${wrapId}"]`), text !== "");
+    if (input.value.trim() === ""){
+      if (filterRaf){ cancelAnimationFrame(filterRaf); filterRaf = 0; }
+      applySearchFilter();
+      return;
+    }
+    if (!filterRaf) filterRaf = requestAnimationFrame(applySearchFilter);
   });
   // 老師搜尋的放大鏡（.search-toggle）：點了才橫向展開搜尋框；收合一律清空文字並觸發 input，名單恢復完整，不會留下看不見的篩選。
   const searchWrap = input.closest(".search-wrap");
@@ -892,20 +955,20 @@ document.querySelectorAll(".more-btn").forEach(btn => {
 });
 
 function hasTeacherSelected(){
-  return document.querySelectorAll('input[name="teacher"]:checked').length > 0;
+  return !!document.querySelector('#teacherGrid input[name="teacher"]:checked');
 }
 // 查詢按鈕只看「有沒有選分店或老師」——這兩種篩選查詢起來對 D1 讀取量最省
 // （分店 ≤40 間會走 idx_classes_branch 索引 seek，老師是等值查詢會走 idx_classes_teacherName），
 // 完全不篩分店/老師是最貴的查詢，直接從按鈕鎖住擋掉，不用等送出後才用筆數提示。
 function isSearchValid(){
-  return hasTeacherSelected() || document.querySelectorAll('input[name="branch"]:checked').length > 0;
+  return hasTeacherSelected() || !!document.querySelector('#branchGrid input[name="branch"]:checked');
 }
 function updateSubmitState(){
   // 只選星期（或只選時間、教室、課程）查出的課程會太多、超過結果數量上限，所以不解鎖查詢鈕——
   // 星期格的 change 事件因此也不需要呼叫這個函式。「加到最愛」在查詢結果頁底下，進得了結果頁就一定通過這個條件，不用另外擋。
   const valid = isSearchValid();
   document.getElementById("scheduleSubmitBtn").classList.toggle("gray-btn", !valid);
-  refreshSubmitIcon();
+  refreshSubmitIcon({ valid });
   updateZoneCounts();
 }
 const pillWarnTooltip = document.createElement("div");
@@ -1105,7 +1168,18 @@ function updateResetButtonState(){
   const btn = document.getElementById("resetFiltersBtn");
   btn.classList.toggle("gray-btn", !hasSelection);
   btn.classList.toggle("reset-active", hasSelection);
-  refreshSubmitIcon();
+  refreshSubmitIcon({ hasAny: hasSelection });
+}
+// 同時更新查詢鈕、重設鈕與分區計數時走這裡：valid／hasAny 只算一次、refreshSubmitIcon 只跑一次，避免單次點擊重複掃 DOM。
+function syncFilterButtons(){
+  const valid = isSearchValid();
+  const hasAny = valid || hasAnyFilterSelected();
+  document.getElementById("scheduleSubmitBtn").classList.toggle("gray-btn", !valid);
+  const resetBtn = document.getElementById("resetFiltersBtn");
+  resetBtn.classList.toggle("gray-btn", !hasAny);
+  resetBtn.classList.toggle("reset-active", hasAny);
+  refreshSubmitIcon({ valid, hasAny });
+  updateZoneCounts();
 }
 ["day", "time", "room"].forEach(name => {
   document.getElementById(`${name}Grid`).addEventListener("change", () => { saveSelection(name); updateResetButtonState(); });
@@ -1113,8 +1187,8 @@ function updateResetButtonState(){
 document.getElementById("branchGrid").addEventListener("change", (e) => {
   const input = e.target;
   if (input.matches('input[name="branch"]') && input.checked) incrementClickCount("wg_branch_clicks", input.value);
-  updateSubmitState();
-  saveSelection("branch"); updateResetButtonState();
+  saveSelection("branch");
+  syncFilterButtons();
 });
 document.getElementById("courseGrid").addEventListener("change", (e) => {
   if (e.target.checked) incrementClickCount("wg_course_clicks", e.target.value);
@@ -1125,7 +1199,8 @@ document.getElementById("teacherGrid").addEventListener("change", (e) => {
     incrementClickCount("wg_teacher_clicks", e.target.value);
     trackTeacherEventOncePerSession("select_teacher_filter", e.target.value);
   }
-  saveSelection("teacher"); updateResetButtonState(); updateSubmitState();
+  saveSelection("teacher");
+  syncFilterButtons();
 });
 
 document.getElementById("resetFiltersBtn").addEventListener("click", (e) => {
@@ -1143,8 +1218,7 @@ document.getElementById("resetFiltersBtn").addEventListener("click", (e) => {
   document.querySelectorAll("#filterForm .search-wrap").forEach(wrap => wrap.dispatchEvent(new Event("wg-search-close"))); // 老師搜尋列一併收合
   const defaultRoomInput = document.querySelector('input[name="room"][value="團體教室"]');
   if (defaultRoomInput) defaultRoomInput.checked = true;
-  updateSubmitState();
-  updateResetButtonState();
+  syncFilterButtons();
 });
 
 // 我的最愛：把目前勾選的篩選存成一組快照，之後可以一鍵套用。
@@ -1742,16 +1816,16 @@ let voiceMicPermission = "unknown";
 // room 一定會有預設值（團體教室），所以不算進「有沒有選篩選」的判斷，不然按鈕永遠不會變灰——
 // #resetFiltersBtn 的灰色狀態跟麥克風是否出現共用這個判斷。
 function hasAnyFilterSelected(){
-  return FILTER_GROUPS.filter(name => name !== "room").some(name =>
-    document.querySelector(`input[name="${name}"]:checked`)
+  return FILTER_GROUPS.some(name =>
+    name !== "room" && document.querySelector(`#${name}Grid input[name="${name}"]:checked`)
   );
 }
 // 麥克風出現條件故意比 isSearchValid()（只看分店/老師）更嚴格，鍵結 resetFiltersBtn 的灰色條件；
 // 聖誕樹彩蛋也在同一顆按鈕上置換圖示，優先權更高——
 // 這幾天麥克風完全不出現，彩蛋結束後自動恢復。
-function micEligible(){
+function micEligible(hasAny){
   return isVoiceSupported() && voiceRecognitionState === "idle" && voiceMicPermission !== "denied"
-    && !hasAnyFilterSelected() && !xmasActive;
+    && !(hasAny ?? hasAnyFilterSelected()) && !xmasActive;
 }
 // 查詢鈕圖示的單一決定點：聖誕期間是樹；語音辨識／比對中（"processing"）是轉圈圈；沒選任何篩選且支援語音
 // （或已經按下麥克風、等待中／收音中）是麥克風；其餘是放大鏡。查詢送出中（.busy）的轉圈圈由
@@ -1766,14 +1840,14 @@ function computeSubmitIconClass(mic){
   if (mic) return "fa-solid fa-microphone";
   return "fa-solid fa-magnifying-glass";
 }
-function refreshSubmitIcon(){
+function refreshSubmitIcon({ valid, hasAny } = {}){
   const submitBtn = document.getElementById("scheduleSubmitBtn");
   if (submitBtn.classList.contains("busy")) return; // 查詢中的樣式交給 runSearchAndShowResults 自己管
-  const mic = voiceRecognitionState !== "idle" || micEligible();
+  const mic = voiceRecognitionState !== "idle" || micEligible(hasAny);
   submitBtn.classList.toggle("coral-btn", mic);
   submitBtn.classList.toggle("voice-listening", voiceRecognitionState === "listening");
   if (mic) submitBtn.classList.remove("gray-btn");
-  else if (!isSearchValid()) submitBtn.classList.add("gray-btn");
+  else if (!(valid ?? isSearchValid())) submitBtn.classList.add("gray-btn");
   submitBtn.querySelector("i").className = computeSubmitIconClass(mic);
   submitBtn.setAttribute("aria-label", !mic ? "查詢課表"
     : voiceRecognitionState === "listening" ? "聆聽中，再次點擊結束"
@@ -2427,8 +2501,7 @@ function runGeoFilter(radiusKm){
         }
       });
       saveSelection("branch");
-      updateResetButtonState();
-      updateSubmitState();
+      syncFilterButtons();
       trackEvent("geo_filter_apply", { radius_km: radiusKm, matched_count: matchedSlugs.size });
       if (matchedSlugs.size === 0) warn(`${radiusKm} 公里內沒有分店`);
     },
@@ -2770,7 +2843,7 @@ function renderScheduleResults(rows, onlyTeacher){
     area.innerHTML = '<div class="empty-hint">沒有符合條件的課程，換個篩選條件試試看。</div>';
     return;
   }
-  area.replaceChildren();
+  const fragment = document.createDocumentFragment();
   const pwaInstalled = isPWAInstalled();
   rows.forEach(row => {
     const { c } = row;
@@ -2827,8 +2900,9 @@ function renderScheduleResults(rows, onlyTeacher){
       line.appendChild(bell);
       setResultRowNotifyLine(bell, existing);
     }
-    area.appendChild(line);
+    fragment.appendChild(line);
   });
+  area.replaceChildren(fragment);
 }
 document.getElementById("resultArea").addEventListener("click", async (e) => {
   const bell = e.target.closest(".bell-icon");
@@ -3439,15 +3513,14 @@ async function init(){
   } finally {
     updateResetButtonState();
     resolveFilterOptionsSettled(); // 語音搜尋模組判斷課程/老師清單是否已經確定就緒（成功或失敗都算）用
-    // 查詢結果的鈴鐺要靠它判斷哪些已登記（見 renderScheduleResults）。但最多只等 QUERY_GIVE_UP_AFTER_MS：
-    // 它要等 Service Worker 就緒再打 /myReminders，沒有自己的逾時，網路卡住或 Service Worker 註冊失敗
-    // （navigator.serviceWorker.ready 永遠不會 resolve）就會一直蓋著載入遮罩。等不到就先放行，晚到時由上面的 .then 補上鈴鐺狀態。
-    await Promise.race([preloadRemindersPromise, new Promise((resolve) => setTimeout(resolve, QUERY_GIVE_UP_AFTER_MS))]);
     // 帶網址參數進來時，遮罩要一路蓋到查詢結果準備好才收掉，
     // 不然中間會先露出篩選畫面再跳到結果畫面（分享網址的使用情境最容易看到這個閃爍）。
+    // 一般首頁進來停在篩選畫面，沒有結果列鈴鐺，不需把載入遮罩卡在等 Service Worker 與 /myReminders
+    // （晚到時上面掛的 .then(syncResultBellsToRegistered) 仍會補上）；只有帶分享網址自動查詢時才先等它（上限 QUERY_GIVE_UP_AFTER_MS）。
     // 網址只帶星期/時段/課程、沒帶分店或老師的話，isSearchValid() 會是 false，
     // 停在篩選畫面讓使用者自己選分店或老師，不會自動送出查詢。
     if (urlState && isSearchValid()){
+      await Promise.race([preloadRemindersPromise, new Promise((resolve) => setTimeout(resolve, QUERY_GIVE_UP_AFTER_MS))]);
       searchTriggerSource = "shared_url";
       await runSearchAndShowResults(currentFilterState());
     }

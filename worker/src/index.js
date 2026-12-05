@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { queryClasses } from "./queryClasses.js";
 import { runScrape, runScheduledScrape, cleanupStaleBranches } from "./scrape.js";
 import { REMIND_MINUTES_OPTIONS, registerReminder, isAllowedPushEndpoint, cancelReminder, listReminders, dispatchDueReminders } from "./reminders.js";
-import { monthlyNameRanking, availableYears, monthlySearchTrend, favoriteStatsCombined, adStatsCombined, reminderStatsCombined, rollupAnalyticsEvents } from "./analytics.js";
+import { monthlyNameRankingWithYears, monthlySearchTrend, favoriteStatsCombined, adStatsCombined, reminderStatsCombined, rollupAnalyticsEvents } from "./analytics.js";
 import { scanForNewBranches } from "./branchScan.js";
 import BRANCHES from "./branches-seed.js";
 import { isRequestAllowed } from "./crawlers.js";
@@ -241,10 +241,26 @@ async function issueAdminSession(env, authAt = Date.now()) {
 // 代價是在任何一台裝置登出，所有裝置都要重新輸入密碼。KV 全球傳播最久約一分鐘；這個 key 的 TTL 比 session 效期多一點，
 // 過了之後舊 token 本來就全過期，key 自己消失。只有簽章與效期都通過才會多讀這一次 KV，亂送的 token 不會碰到 KV。
 const ADMIN_REVOKED_BEFORE_KEY = "admin-session-revoked-before";
+// 後台開啟時會同時打 5 支 admin 端點，每個都讀同一把 KV key；KV 全球同步本身最久約 60 秒，
+// 在 isolate 內快取 15 秒（登出時同步更新本 isolate 值），不影響安全邊界又能省下連續的串行 KV 讀取。
+const ADMIN_REVOKED_CACHE_TTL_MS = 15 * 1000;
+let adminRevokedCache = null; // { at, value }
+async function getAdminRevokedBefore(env) {
+  if (adminRevokedCache && Date.now() - adminRevokedCache.at < ADMIN_REVOKED_CACHE_TTL_MS) {
+    return adminRevokedCache.value;
+  }
+  const startedAt = Date.now();
+  const value = parseInt((await env.QUERY_RATE_LIMIT.get(ADMIN_REVOKED_BEFORE_KEY)) || "0", 10);
+  // 登出撤銷時間單調遞增：若 KV 讀取期間同 isolate 剛完成登出，不允許舊值把快取倒退覆寫。
+  if (!adminRevokedCache || adminRevokedCache.at <= startedAt) {
+    adminRevokedCache = { at: Date.now(), value: Math.max(value, adminRevokedCache?.value || 0) };
+  }
+  return adminRevokedCache.value;
+}
 async function verifyAdminSession(env, token) {
   const result = await verifyToken(() => adminSessionKey(env), token);
   if (!result.ok) return { ok: false };
-  const revokedBefore = parseInt((await env.QUERY_RATE_LIMIT.get(ADMIN_REVOKED_BEFORE_KEY)) || "0", 10);
+  const revokedBefore = await getAdminRevokedBefore(env);
   // 舊版 token 沒有 authAt，退回用 exp − 效期推算（相容既有已登入裝置）。
   const authAt = Number.isFinite(result.payload?.authAt) ? result.payload.authAt : (result.exp - ADMIN_SESSION_TTL_MS);
   if (authAt <= revokedBefore) return { ok: false };
@@ -277,9 +293,8 @@ function adminFailKey(ipKey) {
 async function getAdminFailCount(env, ipKey) {
   return parseInt((await env.QUERY_RATE_LIMIT.get(adminFailKey(ipKey))) || "0", 10);
 }
-async function recordAdminFailure(env, ctx, ipKey) {
-  const count = (await getAdminFailCount(env, ipKey)) + 1;
-  ctx.waitUntil(env.QUERY_RATE_LIMIT.put(adminFailKey(ipKey), String(count), { expirationTtl: ADMIN_LOCKOUT_TTL_SEC }).catch((e) => console.error("adminFail put 失敗", e)));
+function recordAdminFailure(env, ctx, ipKey, currentCount) {
+  ctx.waitUntil(env.QUERY_RATE_LIMIT.put(adminFailKey(ipKey), String(currentCount + 1), { expirationTtl: ADMIN_LOCKOUT_TTL_SEC }).catch((e) => console.error("adminFail put 失敗", e)));
 }
 function clearAdminFailures(env, ctx, ipKey) {
   ctx.waitUntil(env.QUERY_RATE_LIMIT.delete(adminFailKey(ipKey)).catch((e) => console.error("adminFail delete 失敗", e)));
@@ -339,10 +354,7 @@ function rankingHandler({ rawTable, nameColumn, monthlyTable, itemsKey, limit })
     }
     const tableArgs = { rawTable, nameColumn, monthlyTable };
     const data = await cachedStats(`${itemsKey}:${year}-${month}`, async () => {
-      const [years, rows] = await Promise.all([
-        availableYears(env.DB, tableArgs),
-        monthlyNameRanking(env.DB, { ...tableArgs, monthKey: `${year}-${month}`, limit }),
-      ]);
+      const { years, rows } = await monthlyNameRankingWithYears(env.DB, { ...tableArgs, monthKey: `${year}-${month}`, limit });
       return { years, [itemsKey]: rows.map((r) => ({ name: r.name, count: r.cnt })) };
     });
     return jsonCached(data, 200, origin, PUBLIC_STATS_CACHE_SECONDS);
@@ -354,23 +366,25 @@ function rankingHandler({ rawTable, nameColumn, monthlyTable, itemsKey, limit })
 // sendBeacon 送出的 body 是 text/plain，readJson 不看 Content-Type，所以同時吃 fetch 跟 beacon 兩種來源。
 const MAX_BATCH_EVENTS = 100;
 const AD_EVENT_INSERT_SQL = "INSERT INTO ad_events (adId, type, createdAt) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM ads WHERE id = ?)";
-async function handleTrackAdEvents({ req, env, origin }) {
+async function handleTrackAdEvents({ req, env, ctx, origin }) {
   const body = await readJson(req);
   const events = Array.isArray(body.events) ? body.events : [];
   const valid = events
     .filter((e) => e && (e.type === "impression" || e.type === "click") && typeof e.adId === "string" && e.adId)
     .slice(0, MAX_BATCH_EVENTS);
   if (valid.length === 0) {
-    return json({ ok: true, written: 0 }, 200, origin);
+    return json({ ok: true }, 200, origin);
   }
   // 每筆事件一句「廣告存在才寫入」的 INSERT ... SELECT，整批用一次 db.batch 送出：
   // 不用先 SELECT 一次查哪些 adId 合法、再來寫入（少一次來回），不存在的 adId 照樣被靜默丟掉（changes 是 0）。
+  // 前端為 sendBeacon／fire-and-forget 不看回應，改由 waitUntil 背景落庫，不佔住回應連線。
   const createdAt = nowTaiwanIso();
-  const results = await env.DB.batch(
-    valid.map((e) => env.DB.prepare(AD_EVENT_INSERT_SQL).bind(e.adId, e.type, createdAt, e.adId))
+  ctx.waitUntil(
+    env.DB.batch(
+      valid.map((e) => env.DB.prepare(AD_EVENT_INSERT_SQL).bind(e.adId, e.type, createdAt, e.adId))
+    ).catch((e) => console.error("ad_events 批次寫入失敗", e))
   );
-  const written = results.reduce((n, r) => n + (r.meta?.changes || 0), 0);
-  return json({ ok: true, written }, 200, origin);
+  return json({ ok: true }, 200, origin);
 }
 
 // 老師/課程/分店查詢次數打點：使用者一次查詢動作常常同時勾了多個老師/課程/分店，
@@ -395,6 +409,13 @@ const KNOWN_BRANCH_NAMES = new Set(BRANCHES.map((b) => b.name));
 // 查不到那一列（還沒爬過）就回空名單、而且不快取，網站這時也沒有任何老師/課程選項可以選。
 const KNOWN_NAMES_TTL_MS = 5 * 60 * 1000;
 let knownNamesCache = null; // { at, teachers: Set, courses: Set }
+// /filterOptions 在頁面冷啟動時必打且阻塞載入遮罩，與 knownNamesCache 同樣在 isolate 快取 5 分鐘
+// （直接存組好的 JSON 字串，省去暖 isolate 的 D1 往返；查無資料時不快取，避免暫時狀態卡住）。
+let filterOptionsCache = null; // { at, jsonText }
+function invalidateFilterOptionsCaches() {
+  knownNamesCache = null;
+  filterOptionsCache = null;
+}
 async function getKnownTeacherCourseNames(env) {
   if (knownNamesCache && Date.now() - knownNamesCache.at < KNOWN_NAMES_TTL_MS) return knownNamesCache;
   const row = await env.DB.prepare("SELECT classNames, teacherNames FROM meta_filter_options WHERE id = ?")
@@ -408,32 +429,38 @@ async function getKnownTeacherCourseNames(env) {
   };
   return knownNamesCache;
 }
-async function handleTrackSearchEvents({ req, env, origin }) {
+async function handleTrackSearchEvents({ req, env, ctx, origin }) {
   const body = await readJson(req);
-  // 只有真的帶了老師/課程時才需要讀名單（只有分店的請求完全不碰 D1 讀取）。
-  const hasTeacherOrCourse = (Array.isArray(body.teachers) && body.teachers.length > 0)
-    || (Array.isArray(body.courses) && body.courses.length > 0);
-  const known = hasTeacherOrCourse ? await getKnownTeacherCourseNames(env) : { teachers: new Set(), courses: new Set() };
-  const teachers = sanitizeNameList(body.teachers, known.teachers);
-  const courses = sanitizeNameList(body.courses, known.courses);
-  const branches = sanitizeNameList(body.branches, KNOWN_BRANCH_NAMES);
-  if (teachers.length === 0 && courses.length === 0 && branches.length === 0) {
-    return json({ ok: true, written: 0 }, 200, origin);
+  const rawTeachers = Array.isArray(body.teachers) ? body.teachers : [];
+  const rawCourses = Array.isArray(body.courses) ? body.courses : [];
+  const rawBranches = Array.isArray(body.branches) ? body.branches : [];
+  if (rawTeachers.length === 0 && rawCourses.length === 0 && rawBranches.length === 0) {
+    return json({ ok: true }, 200, origin);
   }
+  // 驗證白名單與批次寫入交給 waitUntil 背景執行（前端 fire-and-forget 不看回應，413 大小上限已在上面 readJson 同步擋掉）。
   const createdAt = nowTaiwanIso();
-  const stmts = [
-    ...teachers.map((t) =>
-      env.DB.prepare("INSERT INTO teacher_search_events (teacherName, createdAt) VALUES (?, ?)").bind(t, createdAt)
-    ),
-    ...courses.map((c) =>
-      env.DB.prepare("INSERT INTO course_search_events (courseName, createdAt) VALUES (?, ?)").bind(c, createdAt)
-    ),
-    ...branches.map((b) =>
-      env.DB.prepare("INSERT INTO branch_search_events (branchName, createdAt) VALUES (?, ?)").bind(b, createdAt)
-    ),
-  ];
-  await env.DB.batch(stmts);
-  return json({ ok: true, written: stmts.length }, 200, origin);
+  ctx.waitUntil((async () => {
+    // 只有真的帶了老師/課程時才需要讀名單（只有分店的請求完全不碰 D1 讀取）。
+    const hasTeacherOrCourse = rawTeachers.length > 0 || rawCourses.length > 0;
+    const known = hasTeacherOrCourse ? await getKnownTeacherCourseNames(env) : { teachers: new Set(), courses: new Set() };
+    const teachers = sanitizeNameList(rawTeachers, known.teachers);
+    const courses = sanitizeNameList(rawCourses, known.courses);
+    const branches = sanitizeNameList(rawBranches, KNOWN_BRANCH_NAMES);
+    if (teachers.length === 0 && courses.length === 0 && branches.length === 0) return;
+    const stmts = [
+      ...teachers.map((t) =>
+        env.DB.prepare("INSERT INTO teacher_search_events (teacherName, createdAt) VALUES (?, ?)").bind(t, createdAt)
+      ),
+      ...courses.map((c) =>
+        env.DB.prepare("INSERT INTO course_search_events (courseName, createdAt) VALUES (?, ?)").bind(c, createdAt)
+      ),
+      ...branches.map((b) =>
+        env.DB.prepare("INSERT INTO branch_search_events (branchName, createdAt) VALUES (?, ?)").bind(b, createdAt)
+      ),
+    ];
+    await env.DB.batch(stmts);
+  })().catch((e) => console.error("search_events 批次寫入失敗", e)));
+  return json({ ok: true }, 200, origin);
 }
 
 // 查有沒有被爬蟲/腳本大量打：依 IP 分組列出 /issueToken、/queryClasses 的存取次數與被流量限制擋下的次數，
@@ -491,12 +518,13 @@ async function handleQueryAccessStats({ env, url, origin }) {
 
 // admin.html 登入用：只驗證 token 對不對，不做任何事，讓前端可以在跑真正動作前先確認密碼正確。
 async function handleVerifyAdminToken({ req, env, ctx, origin, ipKey }) {
-  if ((await getAdminFailCount(env, ipKey)) >= ADMIN_LOCKOUT_THRESHOLD) {
+  const failCount = await getAdminFailCount(env, ipKey);
+  if (failCount >= ADMIN_LOCKOUT_THRESHOLD) {
     return json({ error: "locked" }, 423, origin);
   }
   const login = await verifyAdminLogin(req, env);
   if (!login.ok) {
-    await recordAdminFailure(env, ctx, ipKey);
+    recordAdminFailure(env, ctx, ipKey, failCount);
     return json({ error: "forbidden" }, 403, origin);
   }
   clearAdminFailures(env, ctx, ipKey);
@@ -510,9 +538,11 @@ async function handleVerifyAdminToken({ req, env, ctx, origin, ipKey }) {
 // 後台登出：作廢目前為止簽發的所有 session（原因與代價見 verifyAdminSession 上面的說明）。
 // 要等寫入完成才回應（不用 waitUntil），前端收到 200 就代表伺服器已經記下。
 async function handleAdminLogout({ env, origin }) {
-  await env.QUERY_RATE_LIMIT.put(ADMIN_REVOKED_BEFORE_KEY, String(Date.now()), {
+  const revokedAt = Date.now();
+  await env.QUERY_RATE_LIMIT.put(ADMIN_REVOKED_BEFORE_KEY, String(revokedAt), {
     expirationTtl: Math.ceil(ADMIN_SESSION_TTL_MS / 1000) + 3600,
   });
+  adminRevokedCache = { at: Date.now(), value: Math.max(revokedAt, adminRevokedCache?.value || 0) };
   return json({ ok: true }, 200, origin);
 }
 
@@ -527,6 +557,7 @@ function handleScrapeManual({ env, ctx, origin }) {
   const task = (async () => {
     try {
       const summary = await runScrape(env.DB, { onProgress: (text) => writeLine({ type: "log", text }) });
+      invalidateFilterOptionsCaches();
       await writeLine({ type: "result", ...summary });
     } catch (e) {
       await writeLine({ type: "error", message: e.message });
@@ -782,14 +813,18 @@ const ROUTES = {
 
   // 首頁廣告：只回傳目前在上下架時間內、且 enabled=1 的廣告，順序照 sortOrder。
   // id 要回傳出去，前端才能標記「目前顯示的是哪一則廣告」，用來打曝光/點擊事件。
+  // 廣告極少變動，搭配 5 分鐘 isolate 快取與瀏覽器快取（Vary: Origin），省掉每次開頁重複查 D1。
   "GET /ads": {
     limit: 60,
     handler: async ({ env, origin }) => {
-      const now = nowTaiwanIso();
-      const { results } = await env.DB.prepare(
-        "SELECT id, text, url FROM ads WHERE enabled = 1 AND startAt <= ? AND endAt >= ? ORDER BY sortOrder"
-      ).bind(now, now).all();
-      return json({ ads: results }, 200, origin);
+      const data = await cachedStats("ads", async () => {
+        const now = nowTaiwanIso();
+        const { results } = await env.DB.prepare(
+          "SELECT id, text, url FROM ads WHERE enabled = 1 AND startAt <= ? AND endAt >= ? ORDER BY sortOrder"
+        ).bind(now, now).all();
+        return { ads: results };
+      });
+      return jsonCached(data, 200, origin, PUBLIC_STATS_CACHE_SECONDS);
     },
   },
 
@@ -827,13 +862,16 @@ const ROUTES = {
   // 純粹用來看「每月查詢次數」跟「每月查詢結果數」的使用量趨勢。
   "POST /trackSearch": {
     limit: 60,
-    handler: async ({ req, env, origin }) => {
+    handler: async ({ req, env, ctx, origin }) => {
       const body = await readJson(req);
       // 超出範圍（真實查詢不可能出現）當成無效值記 0，跟型別不對的處理一致。
       const resultCount = Number.isInteger(body.resultCount) && body.resultCount >= 0 && body.resultCount <= MAX_TRACKED_RESULT_COUNT ? body.resultCount : 0;
-      await env.DB.prepare("INSERT INTO search_events (createdAt, resultCount) VALUES (?, ?)")
-        .bind(nowTaiwanIso(), resultCount)
-        .run();
+      ctx.waitUntil(
+        env.DB.prepare("INSERT INTO search_events (createdAt, resultCount) VALUES (?, ?)")
+          .bind(nowTaiwanIso(), resultCount)
+          .run()
+          .catch((e) => console.error("search_events 寫入失敗", e))
+      );
       return json({ ok: true }, 200, origin);
     },
   },
@@ -855,19 +893,18 @@ const ROUTES = {
       if (type !== "add" && type !== "apply") {
         return json({ error: "invalid type" }, 400, origin);
       }
-      await env.DB.prepare("INSERT INTO favorite_events (clientId, type, createdAt) VALUES (?, ?, ?)")
-        .bind(clientId, type, nowTaiwanIso())
-        .run();
+      const createdAt = nowTaiwanIso();
+      const eventStmt = env.DB.prepare("INSERT INTO favorite_events (clientId, type, createdAt) VALUES (?, ?, ?)")
+        .bind(clientId, type, createdAt);
       // 全時間去重人數即時維護在 favorite_client_seen，不依賴 favorite_events 明細是否還在
-      // （見 analytics.js 的說明），才能讓「累積建立人數」在明細被每月排程清掉後依然準確。
-      if (type === "add") {
-        ctx.waitUntil(
-          env.DB.prepare("INSERT OR IGNORE INTO favorite_client_seen (clientId, firstSeenAt) VALUES (?, ?)")
-            .bind(clientId, nowTaiwanIso())
-            .run()
-            .catch((e) => console.error("favorite_client_seen 寫入失敗", e))
-        );
-      }
+      // （見 analytics.js 的說明）；type='add' 時兩句合併為單次 db.batch() 交給 waitUntil 背景落庫。
+      const writePromise = type === "add"
+        ? env.DB.batch([
+          eventStmt,
+          env.DB.prepare("INSERT OR IGNORE INTO favorite_client_seen (clientId, firstSeenAt) VALUES (?, ?)").bind(clientId, createdAt),
+        ])
+        : eventStmt.run();
+      ctx.waitUntil(writePromise.catch((e) => console.error("favorite_events 寫入失敗", e)));
       return json({ ok: true }, 200, origin);
     },
   },
@@ -938,18 +975,20 @@ const ROUTES = {
   "GET /filterOptions": {
     limit: 60,
     handler: async ({ env, origin }) => {
+      if (filterOptionsCache && Date.now() - filterOptionsCache.at < STATS_ISOLATE_TTL_MS) {
+        return publicCacheable(jsonText(filterOptionsCache.jsonText, 200, origin), PUBLIC_STATS_CACHE_SECONDS);
+      }
       const row = await env.DB.prepare("SELECT classNames, teacherNames FROM meta_filter_options WHERE id = ?")
         .bind("filterOptions")
         .first();
       if (!row) return json({ classNames: [], teacherNames: [] }, 200, origin);
-      // 這份清單一天只在爬蟲跑完時更新兩次，但每次載入頁面都會讀，加短時間的瀏覽器快取。
-      // 上面「還沒有資料」的空回應刻意不快取，免得把暫時狀態卡在使用者瀏覽器裡。
+      // 這份清單一天只在爬蟲跑完時更新兩次，但每次載入頁面都會讀，加短時間的 isolate 與瀏覽器快取。
+      // 上面「還沒有資料」的空回應刻意不快取，免得把暫時狀態卡在使用者瀏覽器或 isolate 裡。
       // 兩欄在資料庫裡本來就是 JSON 字串（爬蟲存進去的），直接拼進回應，不用先 JSON.parse 再 JSON.stringify
       // （約 40KB，每次載入頁面的關鍵路徑上都要多做一輪）。
-      return publicCacheable(
-        jsonText(`{"classNames":${row.classNames},"teacherNames":${row.teacherNames}}`, 200, origin),
-        PUBLIC_STATS_CACHE_SECONDS
-      );
+      const payload = `{"classNames":${row.classNames},"teacherNames":${row.teacherNames}}`;
+      filterOptionsCache = { at: Date.now(), jsonText: payload };
+      return publicCacheable(jsonText(payload, 200, origin), PUBLIC_STATS_CACHE_SECONDS);
     },
   },
 
@@ -1052,7 +1091,7 @@ export default {
     // 需要 Workers Paid 方案（單次執行 subrequest 上限 1000）才跑得完；免費方案單次執行上限只有 50，會在跑到一半時失敗。
     // 跑完會依結果決定要不要發 Teams 通知（失敗一半以上、整輪丟例外、全站合計 0 筆課程），見 scrape.js 的 runScheduledScrape。
     if (event.cron === "0 19 * * *" || event.cron === "0 9 * * *") {
-      ctx.waitUntil(runScheduledScrape(env));
+      ctx.waitUntil(runScheduledScrape(env).finally(invalidateFilterOptionsCaches));
       return;
     }
     // 每月 2 號台灣時間 04:00（cron 一律是 UTC，所以設定寫成 1 號 20:00）：清一次 query_access_log 的舊紀錄，

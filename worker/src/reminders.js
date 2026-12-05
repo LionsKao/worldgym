@@ -116,19 +116,29 @@ async function registerReminder(db, params, ctx) {
   const id = buildReminderId(subscriptionEndpoint, branchSlug, dayOfWeek, startTime, className, teacherName, classDate || "");
 
   // 覆蓋同一堂課（同 id）不受上限影響，新增不同課時檢查該訂閱目前未發送筆數。
-  const countRow = await db
-    .prepare("SELECT COUNT(*) AS cnt FROM reminders WHERE subscriptionEndpoint = ? AND sent = 0 AND id != ?")
-    .bind(subscriptionEndpoint, id)
-    .first();
-  if ((countRow?.cnt || 0) >= MAX_REMINDERS_PER_ENDPOINT) {
-    throw Object.assign(new Error("reminder limit reached"), { code: "reminder_limit_reached" });
-  }
-
-  await db
+  // 合併成單句條件式 INSERT ... SELECT ... ON CONFLICT：比先 SELECT COUNT 再寫入少一次串行 D1 往返，且上限檢查具備原子性。
+  const res = await db
     .prepare(
-      `INSERT OR REPLACE INTO reminders
+      `INSERT INTO reminders
         (id, branchSlug, branchName, className, teacherName, roomName, dayOfWeek, startTime, classAt, remindAt, remindMinutes, subscriptionEndpoint, pushSubscription, clickUrl, sent, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?
+       WHERE (SELECT COUNT(*) FROM reminders WHERE subscriptionEndpoint = ? AND sent = 0 AND id != ?) < ?
+       ON CONFLICT(id) DO UPDATE SET
+        branchSlug = excluded.branchSlug,
+        branchName = excluded.branchName,
+        className = excluded.className,
+        teacherName = excluded.teacherName,
+        roomName = excluded.roomName,
+        dayOfWeek = excluded.dayOfWeek,
+        startTime = excluded.startTime,
+        classAt = excluded.classAt,
+        remindAt = excluded.remindAt,
+        remindMinutes = excluded.remindMinutes,
+        subscriptionEndpoint = excluded.subscriptionEndpoint,
+        pushSubscription = excluded.pushSubscription,
+        clickUrl = excluded.clickUrl,
+        sent = 0,
+        createdAt = excluded.createdAt`
     )
     .bind(
       id,
@@ -145,9 +155,15 @@ async function registerReminder(db, params, ctx) {
       subscriptionEndpoint,
       JSON.stringify(pushSubscription),
       clickUrl || "",
-      nowTaiwanIso()
+      nowTaiwanIso(),
+      subscriptionEndpoint,
+      id,
+      MAX_REMINDERS_PER_ENDPOINT
     )
     .run();
+  if ((res.meta?.changes || 0) === 0) {
+    throw Object.assign(new Error("reminder limit reached"), { code: "reminder_limit_reached" });
+  }
   trackReminderAdd(db, ctx);
 
   return { id, classAt, remindAt, remindMinutes };

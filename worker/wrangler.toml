@@ -4,6 +4,19 @@ compatibility_date = "2026-08-11"
 # @block65/webcrypto-web-push 內部匯入 node:crypto,沒開這個 flag 在 runtime 會出錯。
 compatibility_flags = ["nodejs_compat"]
 
+# Workers Observability：開啟 Logs（100%，確保錯誤與 cron 紀錄不漏）與 Traces（5% 採樣，
+# 觀測各路由實際的 KV / D1 span 耗時，後續再依實測決定是否設定 placement）。
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.05
+
 [[d1_databases]]
 binding = "DB"
 database_name = "worldgym-schedule"

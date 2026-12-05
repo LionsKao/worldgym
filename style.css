@@ -27,12 +27,12 @@ html{ overflow-y:scroll; }
 ::selection{ background:#d0d0d0; color:var(--ink); }
 ::-moz-selection{ background:#d0d0d0; color:var(--ink); }
 .ptr-indicator{
-  position:fixed; top:-50px; left:50%; transform:translate(-50%, 0) rotate(0deg);
+  position:fixed; top:0; left:50%; transform:translate3d(-50%, -50px, 0) rotate(0deg);
   width:36px; height:36px; border-radius:50%; background:var(--paper);
   box-shadow:0 2px 8px rgba(0,0,0,0.15); display:flex; align-items:center; justify-content:center;
   color:var(--coral); font-size:15px; z-index:2000; pointer-events:none;
 }
-.ptr-indicator.ptr-releasing{ transition:top .2s ease; }
+.ptr-indicator.ptr-releasing{ transition:transform .2s ease; }
 .ptr-indicator.ptr-refreshing i{ animation:ptr-spin .8s linear infinite; }
 @keyframes ptr-spin{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
 body{
@@ -148,17 +148,22 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
     border-style:dashed; border-color:var(--accent); color:var(--accent);
   }
 }
+/* 斜紋動畫放在 ::before 並用 transform 平移一個循環（同 .fav-rainbow-flow::before），走合成層避免全選數十顆分店時持續重繪。 */
 .pill input:checked + label{
+  position:relative; overflow:hidden; isolation:isolate;
   background-color:var(--accent-on, var(--accent)); color:#fff; border-color:var(--accent-on, var(--accent));
+}
+.pill input:checked + label::before{
+  content:""; position:absolute; top:0; bottom:0; left:0; width:calc(100% + 1.5rem); z-index:-1; pointer-events:none;
   background-image:linear-gradient(45deg, rgba(255,255,255,.25) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.25) 50%, rgba(255,255,255,.25) 75%, transparent 75%, transparent);
   background-size:1.5rem 1.5rem;
   animation:pill-stripes 2s linear infinite;
 }
 @keyframes pill-stripes{
-  from{ background-position:1.5rem 0; }
-  to{ background-position:0 0; }
+  from{ transform:translateX(0); }
+  to{ transform:translateX(-1.5rem); }
 }
-@media (prefers-reduced-motion:reduce){ .pill input:checked + label{ animation:none; } } /* 斜紋留著當選中的標記，只是不流動 */
+@media (prefers-reduced-motion:reduce){ .pill input:checked + label::before{ animation:none; } } /* 斜紋留著當選中的標記，只是不流動 */
 .pill-btn{
   display:inline-flex; align-items:center; box-sizing:border-box; height:31px;
   padding:0 14px; border:1.5px dashed var(--line); border-radius:999px;

@@ -228,9 +228,9 @@ function sortByCountDesc(rows, key) {
 // 只要讀一列資料就好，不用每次頁面載入都重新 GROUP BY 整張表。
 // 跟之前一樣的保護：只有真的算出資料才覆寫，全部分店都失敗、算出來是空的話保留舊快取。
 async function finalizeFilterOptions(db) {
-  const [classRows, teacherRows] = await Promise.all([
-    db.prepare("SELECT className, COUNT(*) as cnt FROM classes WHERE className != '' GROUP BY className").all(),
-    db.prepare("SELECT teacherName, COUNT(*) as cnt FROM classes WHERE teacherName != '' GROUP BY teacherName").all(),
+  const [classRows, teacherRows] = await db.batch([
+    db.prepare("SELECT className, COUNT(*) as cnt FROM classes WHERE className != '' GROUP BY className"),
+    db.prepare("SELECT teacherName, COUNT(*) as cnt FROM classes WHERE teacherName != '' GROUP BY teacherName"),
   ]);
   const classNames = sortByCountDesc(classRows.results, "className");
   const teacherNames = sortByCountDesc(teacherRows.results, "teacherName");

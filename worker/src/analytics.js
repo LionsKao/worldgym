@@ -25,14 +25,18 @@ function sumCounts(rows) {
 }
 
 // --- 讀取端：有「名稱」維度的排行榜表共用（teacher/course/branch）---
-async function monthlyNameRanking(db, { rawTable, nameColumn, monthlyTable, monthKey, limit }) {
-  const { results } = await db.prepare(`
+function monthlyNameRankingStmt(db, { rawTable, nameColumn, monthlyTable, monthKey, limit }) {
+  return db.prepare(`
     SELECT name, SUM(cnt) AS cnt FROM (
       SELECT ${nameColumn} AS name, cnt FROM ${monthlyTable} WHERE month = ?
       UNION ALL
       SELECT ${nameColumn} AS name, COUNT(*) AS cnt FROM ${rawTable} WHERE substr(createdAt, 1, 7) = ? GROUP BY ${nameColumn}
     ) GROUP BY name ORDER BY cnt DESC LIMIT ?
-  `).bind(monthKey, monthKey, limit).all();
+  `).bind(monthKey, monthKey, limit);
+}
+
+async function monthlyNameRanking(db, args) {
+  const { results } = await monthlyNameRankingStmt(db, args).all();
   return results;
 }
 
@@ -40,13 +44,28 @@ async function monthlyNameRanking(db, { rawTable, nameColumn, monthlyTable, mont
 // 當月一定落在目前年份，所以不用靠掃明細來找年份。唯一的空窗是 1/1 台灣時間 00:00 到 1/2 04:00
 // （每月排程還沒跑），去年 12 月的明細還沒進彙總表，去年若只有這個月的資料會暫時不在清單裡，
 // 排程跑完就會出現。
-async function availableYears(db, { monthlyTable }) {
-  const { results } = await db.prepare(
-    `SELECT DISTINCT substr(month, 1, 4) AS year FROM ${monthlyTable}`
-  ).all();
+function availableYearsStmt(db, { monthlyTable }) {
+  return db.prepare(`SELECT DISTINCT substr(month, 1, 4) AS year FROM ${monthlyTable}`);
+}
+
+function formatAvailableYears(results) {
   const years = new Set(results.map((r) => r.year));
   years.add(taiwanMonthKey().slice(0, 4));
   return [...years].sort().reverse();
+}
+
+async function availableYears(db, args) {
+  const { results } = await availableYearsStmt(db, args).all();
+  return formatAvailableYears(results);
+}
+
+// 一次 db.batch() 同時取年份清單與指定月份排行，省一次 Worker → D1 RPC 往返。
+async function monthlyNameRankingWithYears(db, args) {
+  const [yearsRes, rowsRes] = await db.batch([
+    availableYearsStmt(db, args),
+    monthlyNameRankingStmt(db, args),
+  ]);
+  return { years: formatAvailableYears(yearsRes.results), rows: rowsRes.results };
 }
 
 // --- 查詢量趨勢（search_events / search_monthly）---
@@ -70,23 +89,26 @@ async function monthlySearchTrend(db) {
 // 'add' 的每月人數在彙總當下就把「去重」算好凍結；全時間的去重人數改看 favorite_client_seen
 // （即時維護，不受這裡的彙總/刪除影響），才能讓「累積建立人數」這個總數字永遠準確。
 async function favoriteStatsCombined(db) {
-  const [{ results: adderRows }, { results: applyRows }, totalAdderRow] = await Promise.all([
+  const [adderRes, applyRes, totalRes] = await db.batch([
     db.prepare(`
       SELECT month, SUM(cnt) AS cnt FROM (
         SELECT month, cnt FROM favorite_monthly WHERE type = 'add'
         UNION ALL
         SELECT substr(createdAt, 1, 7) AS month, COUNT(DISTINCT clientId) AS cnt FROM favorite_events WHERE type = 'add' GROUP BY month
       ) GROUP BY month
-    `).all(),
+    `),
     db.prepare(`
       SELECT month, SUM(cnt) AS cnt FROM (
         SELECT month, cnt FROM favorite_monthly WHERE type = 'apply'
         UNION ALL
         SELECT substr(createdAt, 1, 7) AS month, COUNT(*) AS cnt FROM favorite_events WHERE type = 'apply' GROUP BY month
       ) GROUP BY month
-    `).all(),
-    db.prepare("SELECT COUNT(*) AS cnt FROM favorite_client_seen").first(),
+    `),
+    db.prepare("SELECT COUNT(*) AS cnt FROM favorite_client_seen"),
   ]);
+  const adderRows = adderRes.results;
+  const applyRows = applyRes.results;
+  const totalAdderRow = totalRes.results[0];
   const monthlyAdders = {}, monthlyApplies = {};
   for (const row of adderRows) monthlyAdders[row.month] = row.cnt;
   for (const row of applyRows) monthlyApplies[row.month] = row.cnt;
@@ -101,18 +123,20 @@ async function favoriteStatsCombined(db) {
 
 // --- 廣告成效（ad_events / ad_monthly）---
 async function adStatsCombined(db) {
-  const [{ results: ads }, { results: monthly }] = await Promise.all([
+  const [adsRes, monthlyRes] = await db.batch([
     db.prepare(
       "SELECT id, text, url, startAt, endAt, enabled, sortOrder, advertiser FROM ads ORDER BY sortOrder"
-    ).all(),
+    ),
     db.prepare(`
       SELECT adId, month, type, SUM(cnt) AS cnt FROM (
         SELECT adId, month, type, cnt FROM ad_monthly
         UNION ALL
         SELECT adId, substr(createdAt, 1, 7) AS month, type, COUNT(*) AS cnt FROM ad_events GROUP BY adId, month, type
       ) GROUP BY adId, month, type
-    `).all(),
+    `),
   ]);
+  const ads = adsRes.results;
+  const monthly = monthlyRes.results;
   // 每支廣告的累積曝光／點擊就是各月加總，不用再另外掃一次 ad_events 算「全時間」的總數。
   const totalsByAd = {};
   const monthlyByAd = {};
@@ -226,6 +250,7 @@ async function rollupAnalyticsEvents(db) {
 export {
   monthlyNameRanking,
   availableYears,
+  monthlyNameRankingWithYears,
   monthlySearchTrend,
   favoriteStatsCombined,
   adStatsCombined,

@@ -375,13 +375,19 @@ function updateLineChart(chart, data){
   const THRESHOLD = 70;
   const MAX_PULL = 100;
   let startY = 0;
+  let currentPull = 0;
   let pulling = false;
   let refreshing = false;
+  // 只動 transform（走合成層，不改 top 避免每次 touchmove 觸發 layout）。
+  const setIndicator = (y, deg) => {
+    indicator.style.transform = `translate3d(-50%, ${y}px, 0) rotate(${deg}deg)`;
+  };
 
   document.addEventListener("touchstart", (e) => {
     if (refreshing) return;
     if (window.scrollY > 0 || e.touches.length > 1 || document.querySelector("dialog[open]")){ pulling = false; return; }
     startY = e.touches[0].clientY;
+    currentPull = 0;
     pulling = true;
     indicator.classList.remove("ptr-releasing");
   }, { passive: true });
@@ -389,33 +395,32 @@ function updateLineChart(chart, data){
   document.addEventListener("touchmove", (e) => {
     if (!pulling || refreshing) return;
     const delta = e.touches[0].clientY - startY;
-    if (delta <= 0){ indicator.style.top = "-50px"; return; }
-    const pull = Math.min(delta / 2, MAX_PULL);
-    indicator.style.top = `${pull - 50}px`;
-    indicator.style.transform = `translate(-50%, 0) rotate(${pull * 3}deg)`;
+    if (delta <= 0){ currentPull = 0; setIndicator(-50, 0); return; }
+    currentPull = Math.min(delta / 2, MAX_PULL);
+    setIndicator(currentPull - 50, currentPull * 3);
   }, { passive: true });
 
   document.addEventListener("touchend", () => {
     if (!pulling || refreshing) return;
     pulling = false;
     indicator.classList.add("ptr-releasing");
-    const top = parseFloat(indicator.style.top || "-50");
-    if (top + 50 >= THRESHOLD){
+    if (currentPull >= THRESHOLD){
       refreshing = true;
-      indicator.style.top = "16px";
-      indicator.style.transform = "translate(-50%, 0) rotate(0deg)";
+      setIndicator(16, 0);
       indicator.classList.add("ptr-refreshing");
       setTimeout(() => location.reload(), 300);
     } else {
-      indicator.style.top = "-50px";
+      setIndicator(-50, 0);
     }
+    currentPull = 0;
   });
 
   // 觸控被系統取消（邊緣手勢、來電、通知欄）時不會有 touchend，不收尾的話指示器會卡在拉到一半的位置、pulling 一直是 true。
   document.addEventListener("touchcancel", () => {
     if (!pulling || refreshing) return;
     pulling = false;
+    currentPull = 0;
     indicator.classList.add("ptr-releasing");
-    indicator.style.top = "-50px";
+    setIndicator(-50, 0);
   }, { passive: true });
 })();

@@ -157,7 +157,7 @@ async function queryClasses(db, rawState) {
   // RESULT_HARD_CAP，若跟遠區間（8~14 天，只有代課）共用同一個 LIMIT 並用
   // ORDER BY date 排序，近區間會把額度全部用完，導致遠區間本來該顯示的代課
   // （例如選星期日，下週日的代課）完全撈不到、被誤判成「沒有代課」。
-  async function runWindow(dateCondition, dateParams, dayCondition) {
+  function buildWindowStmt(dateCondition, dateParams, dayCondition) {
     const conditions = [dateCondition, ...baseConditions];
     const params = [...dateParams, ...baseParams];
     if (dayCondition) {
@@ -173,22 +173,29 @@ async function queryClasses(db, rawState) {
       sql += ` LIMIT ?`;
       params.push(RESULT_HARD_CAP);
     }
-    const { results } = await db.prepare(sql).bind(...params).all();
+    return db.prepare(sql).bind(...params);
+  }
+
+  const branchSet = branch.length > 0 && !branchPushedDown ? new Set(branch) : null;
+  function processWindowResults(results) {
     let docs = results.map((r) => ({ ...r, isSubstitute: r.isSubstitute === 1 }));
-    if (branch.length > 0 && !branchPushedDown) {
-      const branchSet = new Set(branch);
-      docs = docs.filter((c) => branchSet.has(c.branchSlug));
-    }
+    if (branchSet) docs = docs.filter((c) => branchSet.has(c.branchSlug));
     return docs.slice(0, RESULT_HARD_CAP);
   }
 
-  const [nearDocs, farDocs] = await Promise.all([
-    runWindow("(date >= ? AND date <= ?)", [from, normalTo], buildDayCondition(true)),
-    skipFarWindow
-      ? Promise.resolve([])
-      : runWindow("(date >= ? AND date <= ? AND isSubstitute = 1)", [subFrom, subTo], buildDayCondition(false)),
-  ]);
-  const docs = nearDocs.concat(farDocs);
+  const nearStmt = buildWindowStmt("(date >= ? AND date <= ?)", [from, normalTo], buildDayCondition(true));
+  let nearRaw, farRaw;
+  if (skipFarWindow) {
+    ({ results: nearRaw } = await nearStmt.all());
+    farRaw = [];
+  } else {
+    const farStmt = buildWindowStmt("(date >= ? AND date <= ? AND isSubstitute = 1)", [subFrom, subTo], buildDayCondition(false));
+    // 兩段時間窗用單次 db.batch() 送出，只花一次 Worker → D1 RPC 往返。
+    const [nearRes, farRes] = await db.batch([nearStmt, farStmt]);
+    nearRaw = nearRes.results;
+    farRaw = farRes.results;
+  }
+  const docs = processWindowResults(nearRaw).concat(processWindowResults(farRaw));
   const fetchedCount = docs.length;
 
   const rows = buildDisplayRows(docs);
