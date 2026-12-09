@@ -38,7 +38,7 @@ async function forbiddenResponse(context) {
     const headers = new Headers(page.headers);
     headers.set("Content-Type", "text/html; charset=utf-8");
     headers.set("Cache-Control", "no-store");
-    headers.set("X-Robots-Tag", "noindex");
+    headers.set("X-Robots-Tag", "noindex, nofollow");
     headers.delete("ETag");
     return new Response(page.body, { status: 403, headers });
   } catch {

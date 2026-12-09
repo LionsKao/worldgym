@@ -8,11 +8,11 @@ export function withTimeout(promise, ms) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-// 快取 key 一律是 ${SITE_ORIGIN}/_ssr/v2/{name}：只是 Cache API 要一個 Request 當 key，這個網址並不存在也不會被請求。
-// v2：注入片段多了 scrapedAt 欄位，sitemap 與 llms.txt 的 <loc>/連結由短代碼改 slug，升版避免跟舊格式的快取混用；
+// 快取 key 一律是 ${SITE_ORIGIN}/_ssr/v3/{name}：只是 Cache API 要一個 Request 當 key，這個網址並不存在也不會被請求。
+// v3：SSR 片段補上各星期對應日期、堂數摘要與非官方聲明，並調整標題與 llms.txt 地區分組格式，升版避免與舊快取混用；
 // 之後再改快取內容格式時改這裡的版號即可（CLAUDE.md 有各個 key 的說明）。
 export function cacheRequest(name) {
-  return new Request(`${SITE_ORIGIN}/_ssr/v2/${name}`);
+  return new Request(`${SITE_ORIGIN}/_ssr/v3/${name}`);
 }
 
 // 讀快取：命中就回傳 read(命中的 Response) 的結果（預設回 Response 本身），沒命中或任何一步出錯都回 undefined，

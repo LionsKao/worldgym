@@ -37,7 +37,8 @@
 - branch：分店代碼，可從下方「分店課表」清單的網址取得；room：1 團體教室、2 飛輪教室
 - course、teacher：名稱需與網站選項完全一致；多個值請重複參數，例如 day=1&day=3
 - 至少要指定分店或老師，才會自動顯示結果
-- 不需要執行 JavaScript 就能讀到的內容：單一分店的整週固定課表，例如 https://worldgym.pages.dev/?branch=taipei-station&room=1
+- 不需要執行 JavaScript 就能讀到的內容：單一分店的團體教室整週固定課表，例如 https://worldgym.pages.dev/?branch=taipei-station&room=1
+- 需要執行 JavaScript 的查詢：飛輪教室（room=2）、多分店或帶星期／時段／課程／老師的複合條件；若無法執行 JavaScript，請直接提供對應網址由使用者於瀏覽器開啟。
 
 ## 課程或老師清單沒有正常載入時
 

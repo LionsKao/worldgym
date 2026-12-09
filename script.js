@@ -1151,11 +1151,22 @@ function getUrlFilterState(){
   });
   return Object.keys(state).length ? state : null;
 }
+// 單一分店＋團體教室（無其他篩選）與伺服器端 canonical／sitemap／llms.txt 一律用 slug 網址
+// （/?branch=<slug>&room=1），避免 Googlebot 渲染分店頁或使用者從搜尋點進來時被 replaceState 覆寫成短代碼；
+// 多分店或複合條件維持短代碼，避免分享網址過長。
+function isCanonicalBranchQuery(state){
+  return state.branch?.length === 1
+    && state.room?.length === 1 && state.room[0] === "團體教室"
+    && FILTER_GROUPS.every(g => g === "branch" || g === "room" || !state[g]?.length);
+}
 function buildShareUrl(state){
   const params = new URLSearchParams();
+  const useBranchSlug = isCanonicalBranchQuery(state);
   FILTER_GROUPS.forEach(name => {
     (state[name] || []).forEach(v => {
-      const code = name === "room" ? (ROOM_URL_CODE[v] || v) : name === "branch" ? (BRANCH_URL_CODE[v] || v) : v;
+      const code = name === "room" ? (ROOM_URL_CODE[v] || v)
+        : name === "branch" ? (useBranchSlug ? v : (BRANCH_URL_CODE[v] || v))
+        : v;
       params.append(name, code);
     });
   });
@@ -3040,7 +3051,7 @@ async function runSearchAndShowResults(state){
   try{
     const { rows, displayedCount, oldestScrapedAt } = await runScheduleQueryCached(queryState);
     logSearchEvent(displayedCount); // 查詢確實送出過，過時的結果也照記
-    if (isObsolete()) return;
+    if (isObsolete()) return false;
     if (displayedCount === 0){
       showPillWarning(warnAnchor, "查無符合條件的課程，請調整篩選條件");
     } else if (displayedCount > RESULT_COUNT_WARN_LIMIT){
@@ -3061,10 +3072,13 @@ async function runSearchAndShowResults(state){
       renderActiveFilters(state);
       appendStaleNoticeTag(document.getElementById("activeFiltersBox"), oldestScrapedAt);
       renderScheduleResults(rows, state.teacher.length === 1 ? state.teacher[0] : null);
+      document.getElementById("ssr-schedule")?.remove(); // 前端已成功渲染可見課表，清掉保底保留的 SSR 區塊避免重複
+      return true;
     }
+    return false;
   } catch(err){
     console.error(err);
-    if (isObsolete()) return;
+    if (isObsolete()) return false;
     let message;
     if (err instanceof QueryTimeoutError){
       message = "查詢逾時，請重新整理 😭";
@@ -3076,6 +3090,7 @@ async function runSearchAndShowResults(state){
       message = "網路連線異常，請確認網路連線後再試一次。";
     }
     showPillWarning(warnAnchor, message);
+    return false;
   } finally {
     // 有更新的查詢在跑時，查詢鈕的忙碌狀態歸它管，等它結束時再恢復。
     if (seq === searchRunSeq){
@@ -3519,15 +3534,25 @@ async function init(){
     // （晚到時上面掛的 .then(syncResultBellsToRegistered) 仍會補上）；只有帶分享網址自動查詢時才先等它（上限 QUERY_GIVE_UP_AFTER_MS）。
     // 網址只帶星期/時段/課程、沒帶分店或老師的話，isSearchValid() 會是 false，
     // 停在篩選畫面讓使用者自己選分店或老師，不會自動送出查詢。
+    let autoSearchRendered = false;
     if (urlState && isSearchValid()){
       await Promise.race([preloadRemindersPromise, new Promise((resolve) => setTimeout(resolve, QUERY_GIVE_UP_AFTER_MS))]);
       searchTriggerSource = "shared_url";
-      await runSearchAndShowResults(currentFilterState());
+      autoSearchRendered = await runSearchAndShowResults(currentFilterState());
     }
     // 跨年煙火：遮罩還蓋著時先（淺色模式）由白漸變成黑，變完才收遮罩（一般日子這行是立刻 false）。
     const newYearReady = await newYearPrepare();
-    document.getElementById("loadingOverlay").classList.add("fade-out");
-    setTimeout(() => document.getElementById("loadingOverlay").remove(), 200);
+    const overlay = document.getElementById("loadingOverlay");
+    if (overlay){
+      // 分店頁自動查詢若因 429／逾時失敗，把伺服器端注入的 #ssr-schedule（仍帶 .visually-hidden，不影響視覺）
+      // 移出遮罩保留在頁面中，避免收遮罩時把課表整塊刪光變空頁。
+      if (!autoSearchRendered){
+        const ssrSchedule = overlay.querySelector("#ssr-schedule");
+        if (ssrSchedule) document.querySelector(".page")?.appendChild(ssrSchedule);
+      }
+      overlay.classList.add("fade-out");
+      setTimeout(() => overlay.remove(), 200);
+    }
     try { startSnow(); } catch(e){ console.error("彩蛋啟動失敗", e); } // 只是裝飾，出錯就算了
     if (newYearReady){
       try { startNewYearFireworks(); } catch(e){ console.error("彩蛋啟動失敗", e); }

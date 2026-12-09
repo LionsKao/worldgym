@@ -59,3 +59,4 @@
 - 安全面的低信心觀察，都沒有實際攻擊路徑：`setOptions` 要呼叫端自己跳脫、推播通知網址的 `/\t/` 小缺口只影響攻擊者自己的通知、留言內容可夾帶 Markdown 連結進 Teams 卡片。
 - **舊瀏覽器的 `<dialog>` 備援只做到「看得到、關得掉」**（Safari 15.4 以前）：沒有 Esc、焦點鎖定與背景 inert，每個 modal 都有按鈕可以關；`toSorted`、`Promise.withResolvers` 的備援也在 `common.js` 的相容區塊。
 - **`.collapsible` 展開有兩條路是刻意的**：只有 Chrome／Edge 129+ 走 `calc-size()`，Safari／Firefox 仍是 inline `max-height` 快照。不要為了統一拿掉舊路徑，那是手機主力瀏覽器在用的。
+- **不為 SEO 在可見畫面上新增分店超連結清單、定位說明句或分店大標（分店頁僅由 `sitemap.xml` 與 `llms.txt` 索引）**：單一分店課表在官網本來就查得到，本站核心特色是跨分店複選查詢且畫面維持極簡工具介面；SEO／GEO 以 meta、JSON-LD、SSR 隱藏區塊、`sitemap.xml` 與 `llms.txt` 處理，不為搜尋引擎改動可見畫面。

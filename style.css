@@ -452,7 +452,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   font-size:13px; font-weight:500; line-height:1.65; color:var(--sub);
 }
 .privacy-section + .privacy-section{ margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
-.privacy-section h2{ margin:0 0 6px; font-size:13.5px; font-weight:800; color:var(--ink); }
+.privacy-section h3{ margin:0 0 6px; font-size:13.5px; font-weight:800; color:var(--ink); }
 .privacy-section p{ margin:0; }
 .privacy-list{ margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; }
 .privacy-list strong{ color:var(--ink); font-weight:800; }

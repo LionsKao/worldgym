@@ -18,26 +18,32 @@
 /admin
   ! Permissions-Policy
   Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self)
+  X-Robots-Tag: noindex, nofollow
 
 /admin.html
   ! Permissions-Policy
   Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self)
+  X-Robots-Tag: noindex, nofollow
 
 /403.html
   ! Permissions-Policy
   Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self)
+  X-Robots-Tag: noindex, nofollow
 
 /403
   ! Permissions-Policy
   Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self)
+  X-Robots-Tag: noindex, nofollow
 
 /404.html
   ! Permissions-Policy
   Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self)
+  X-Robots-Tag: noindex, nofollow
 
 /404
   ! Permissions-Policy
   Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self)
+  X-Robots-Tag: noindex, nofollow
 
 # 靜態資源（CSS、JS、icon）一律快取 30 天（2592000 秒）。能這樣做的前提是：所有引用處都帶 ?v= 版號——
 # 檔案內容改了，就要把引用它的地方的版號加一，使用者才會去抓新的；沒加的話使用者最久一個月看到舊的。

@@ -43,15 +43,21 @@ function renderBlock(branch, rows, oldestScrapedAt) {
     byDay.get(c.dayOfWeek).push(c);
   }
   const days = [...byDay.keys()].sort((a, b) => a - b).map((day) => {
-    const items = byDay.get(day).map((c) =>
+    const dayRows = byDay.get(day);
+    // 加上該星期對應的實際月/日（c.date 格式為 YYYY-MM-DD），讓不執行 JS 的搜尋／AI 爬蟲也能明確對照當週日期。
+    const dateLabel = typeof dayRows[0]?.date === "string" && dayRows[0].date.length >= 10
+      ? `（${escapeHtml(dayRows[0].date.slice(5, 10).replace("-", "/"))}）`
+      : "";
+    const items = dayRows.map((c) =>
       `<li>${escapeHtml(c.startTime.slice(0, 2))}:${escapeHtml(c.startTime.slice(2))} ${escapeHtml(c.className)}｜${escapeHtml(c.teacherName)}</li>`
     ).join("");
-    return `<h3>週${WEEKDAY_LABEL[day]}</h3><ul>${items}</ul>`;
+    return `<h3>週${WEEKDAY_LABEL[day]}${dateLabel}</h3><ul>${items}</ul>`;
   }).join("");
+  const summary = `<p>本週團體教室共 ${rows.length} 堂固定課程（非官方整理自 World Gym 官網公開課表，每日更新，實際異動請以官方網站為準）。</p>`;
   const updated = oldestScrapedAt
     ? `<p>資料更新：<time datetime="${escapeHtml(oldestScrapedAt)}">${escapeHtml(formatScrapedAt(oldestScrapedAt))}</time>（台灣時間）</p>`
     : "";
-  return `<section id="ssr-schedule" class="visually-hidden"><h2>World Gym ${escapeHtml(branch.name)} 分店（${escapeHtml(branch.region)}）團體課表</h2>${updated}${days}</section>`;
+  return `<section id="ssr-schedule" class="visually-hidden"><h2>World Gym ${escapeHtml(branch.name)}分店（${escapeHtml(branch.region)}）團體課表</h2>${summary}${updated}${days}</section>`;
 }
 
 // 查 D1（不含代課：flagged 的是 8~14 天後的代課，帶日期、很快過期，不放進會被快取的 HTML）。
@@ -67,7 +73,7 @@ async function buildFragment(env, branch) {
 }
 
 // 片段快取：只快取查 D1 的結果，不快取整份 HTML，index.html 一部署就是最新的。
-// key 用正規化後的 /_ssr/v2/{slug}（見 util.js 的 cacheRequest），不同的 query 寫法（slug/短代碼、參數順序、utm）共用同一份。
+// key 用正規化後的 /_ssr/v3/{slug}（見 util.js 的 cacheRequest），不同的 query 寫法（slug/短代碼、參數順序、utm）共用同一份。
 // 讀取時仍容忍快取裡的片段沒有 scrapedAt 欄位（缺的話 JSON-LD 就不輸出 dateModified）。
 // 「沒資料／太多／沒有固定班」這三種結果短時間內不會變，也短暫快取（存 { none: 狀態 }）：不快取的話，沒課表的分店、
 // 或超過上限的分店網址被爬蟲（或帶不同 utm 參數的請求）連續打，每個請求都會重跑一次 queryClasses（最多 2 x 600 列）。
@@ -107,9 +113,9 @@ export async function getFragment(context, branch) {
 // 不各自拼字串，避免日後兩邊不同步。
 function buildBranchMeta(branch) {
   return {
-    title: `World Gym ${branch.name} 分店（${branch.region}）團體課表｜WG課表查詢`,
-    ogTitle: `World Gym ${branch.name} 分店團體課表`,
-    description: `World Gym ${branch.name} 分店（${branch.region}）團體教室每週課表：依星期列出上課時間、課程與老師，資料每日更新。`,
+    title: `World Gym ${branch.name}分店（${branch.region}）團體課表｜WG課表查詢`,
+    ogTitle: `World Gym ${branch.name}分店團體課表`,
+    description: `World Gym ${branch.name}分店（${branch.region}）團體教室每週課表：依星期列出上課時間、課程與老師，資料每日更新。`,
     // slug 版 canonical（見 branchUrl.js）；短代碼與 slug 兩種寫法的舊網址都會得到同一個 canonical。
     canonical: branchPageUrl(branch.slug, branch.code),
   };
@@ -149,8 +155,8 @@ export function buildBranchJsonLd(branch, scrapedAt) {
 }
 
 // 改寫 <title>、description、og/twitter、canonical、JSON-LD，並把課表區塊放進 #loadingOverlay：
-// overlay 是不透明、固定全螢幕的載入遮罩，init() 結束時會整個 remove()，區塊跟著消失，
-// 使用者畫面與沒注入時一致（不會有重複的課表，也不會位移）。
+// overlay 是不透明、固定全螢幕的載入遮罩，init() 成功渲染結果時會連同它一起 remove()；
+// 若自動查詢失敗，script.js 會把仍帶 .visually-hidden 的 #ssr-schedule 移到 .page 保留（對畫面不可見，也不會位移）。
 export function rewriteHtml(response, branch, fragment) {
   const { title, ogTitle, description, canonical } = buildBranchMeta(branch);
   const setContent = (value) => ({ element(el) { el.setAttribute("content", value); } });
