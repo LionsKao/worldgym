@@ -88,28 +88,57 @@ function inClause(column, values, params) {
 // 讓這兩種常見操作都能吃到下推優化。
 const BRANCH_PUSHDOWN_LIMIT = 40;
 const D1_PARAM_SAFETY_LIMIT = 95; // D1 上限是 100，留一點餘裕避免卡在邊界
-async function queryClasses(db, rawState) {
-  const rawBranch = sanitizeStringArray(rawState.branch, BRANCH_LIMIT);
+
+// 清洗並正規化查詢條件，供 queryClasses() 與 Worker isolate 快取鍵共用同一份規則（避免兩處分歧或被任意欄位洗快取）。
+function normalizeQueryState(rawState) {
+  const state = rawState && typeof rawState === "object" ? rawState : {};
+  const rawBranch = sanitizeStringArray(state.branch, BRANCH_LIMIT);
   const branch = rawBranch.filter((v) => KNOWN_BRANCH_SLUGS.has(v));
   // 呼叫端有指定分店但全數不在合法清單內：結果必為空，直接回空陣列，
   // 避免 branch 變空陣列而被當成「不限分店、撈全站課表」或用假值繞過 BRANCH_PUSHDOWN_LIMIT。
   if (rawBranch.length > 0 && branch.length === 0) {
-    return { rows: [], fetchedCount: 0, displayedCount: 0, oldestScrapedAt: null };
+    return { emptyBranch: true };
   }
-  const course = sanitizeStringArray(rawState.course, IN_LIMIT);
-  const teacher = sanitizeStringArray(rawState.teacher, IN_LIMIT);
-  const room = sanitizeStringArray(rawState.room, 2).filter((v) => ROOM_VALUES.has(v));
+  const course = sanitizeStringArray(state.course, IN_LIMIT);
+  const teacher = sanitizeStringArray(state.teacher, IN_LIMIT);
+  const room = sanitizeStringArray(state.room, 2).filter((v) => ROOM_VALUES.has(v));
   // 要用 Object.hasOwn：TIME_SLOT_HOURS 是普通物件，直接 TIME_SLOT_HOURS[v] 會讀到原型鏈
   // （"constructor"、"toString"、"__proto__" 都是真值），之後把 function／object 綁進 SQL 會變成 500。
-  const time = sanitizeStringArray(rawState.time, 3).filter((v) => Object.hasOwn(TIME_SLOT_HOURS, v));
-  const day = sanitizeStringArray(rawState.day, 7)
-    .map(Number)
-    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 7);
+  const time = sanitizeStringArray(state.time, 3).filter((v) => Object.hasOwn(TIME_SLOT_HOURS, v));
+  const day = [...new Set(
+    sanitizeStringArray(state.day, 7)
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= 7)
+  )];
   // exactDates 是前端 "今天"/"明天" 這兩個字面日期 resolve 出來的實際日期（見 script.js
   // 的 resolveQueryState），跟 day（明確勾選的星期幾）分開處理：字面上選「今天」的人
   // 只想看今天，不該連帶把 7~14 天後同星期的代課也撈出來（那是 day 才有的行為，見下面
   // skipFarWindow 的說明）。
-  const exactDates = sanitizeDateArray(rawState.exactDates, 2);
+  const exactDates = sanitizeDateArray(state.exactDates, 2);
+  return { emptyBranch: false, branch, course, teacher, room, time, day, exactDates };
+}
+
+function queryClassesCacheKey(rawState, today = todayIsoTaipei()) {
+  const normalized = normalizeQueryState(rawState);
+  if (normalized.emptyBranch) return null;
+  return JSON.stringify([
+    today,
+    normalized.branch.toSorted(),
+    normalized.course.toSorted(),
+    normalized.teacher.toSorted(),
+    normalized.room.toSorted(),
+    normalized.time.toSorted(),
+    normalized.day.toSorted((a, b) => a - b),
+    normalized.exactDates.toSorted(),
+  ]);
+}
+
+async function queryClasses(db, rawState) {
+  const normalized = normalizeQueryState(rawState);
+  if (normalized.emptyBranch) {
+    return { rows: [], fetchedCount: 0, displayedCount: 0, oldestScrapedAt: null };
+  }
+  const { branch, course, teacher, room, time, day, exactDates } = normalized;
 
   const from = todayIsoTaipei();
   const normalTo = addDaysIso(from, NORMAL_DAYS_AHEAD);
@@ -205,4 +234,4 @@ async function queryClasses(db, rawState) {
   return { rows, fetchedCount, displayedCount: rows.length, oldestScrapedAt };
 }
 
-export { queryClasses, NORMAL_DAYS_AHEAD };
+export { queryClasses, NORMAL_DAYS_AHEAD, normalizeQueryState, queryClassesCacheKey };

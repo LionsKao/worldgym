@@ -7,7 +7,8 @@
     "tail": "wrangler tail",
     "check:branches": "node --no-warnings scripts/check-branches.mjs",
     "check:versions": "node --no-warnings scripts/check-versions.mjs",
-    "test:voice": "node --no-warnings scripts/test-voice.mjs"
+    "test:voice": "node --no-warnings scripts/test-voice.mjs",
+    "build:pages": "node --no-warnings scripts/build-pages.mjs"
   },
   "devDependencies": {
     "jsdom": "^26.1.0",

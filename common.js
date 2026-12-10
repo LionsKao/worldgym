@@ -3,8 +3,13 @@
 // （見 index.html、admin.html 的 <script> 順序；頂層 const 在傳統 script 之間共用全域，所以 script.js、admin.js
 // 不能再宣告同名的）。改了這個檔案要同步更新兩個 html 裡 common.js 的 ?v= 版號。
 
-// 打自家 Worker API 的網址：前台與後台共用這一份。改網域時還要同步改 _headers 的 CSP connect-src 與 Worker 的 ALLOWED_ORIGINS。
-const WORKER_BASE = "https://worldgym-api.lions2100.workers.dev";
+// 打自家 Worker API 的網址：前台與後台共用這一份。
+// 正式站（worldgym.pages.dev）走同源 /api（由 functions/api/[[path]].js 透過 Service Binding 直連 worldgym-api，
+// 省掉跨網域 TLS 與 POST 的 CORS preflight，並可吃 Pages 邊緣快取）；本機開發（localhost:1069）與未綁定 API 的預覽站直接打 Worker 網域。
+// 改網域時還要同步改 _headers 的 CSP connect-src 與 Worker 的 ALLOWED_ORIGINS。
+const WORKER_BASE = location.hostname === "worldgym.pages.dev"
+  ? "/api"
+  : "https://worldgym-api.lions2100.workers.dev";
 
 function pad2(n){
   return String(n).padStart(2, "0");

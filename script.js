@@ -1,3 +1,20 @@
+// GA4 初始化（原本獨立的 ga-init.js，併入這裡少一次阻塞腳本請求；
+// 只有本檔的 trackEvent 呼叫 gtag，這裡提早宣告、等 window load 再非同步載入 gtag/js）。
+window.dataLayer = window.dataLayer || [];
+function gtag(){ window.dataLayer.push(arguments); }
+gtag("js", new Date());
+gtag("config", "G-Q7NZN45T0D");
+(function loadGtagOnWindowLoad(){
+  const append = () => {
+    const s = document.createElement("script");
+    s.async = true;
+    s.src = "https://www.googletagmanager.com/gtag/js?id=G-Q7NZN45T0D";
+    document.head.appendChild(s);
+  };
+  if (document.readyState === "complete") append();
+  else window.addEventListener("load", append, { once: true });
+})();
+
 // 課表查詢、分店/課程/老師篩選選項都由 Cloudflare Worker + D1 提供（API 網域 WORKER_BASE 在 common.js）。
 // 篩選後結果超過這個筆數就視為條件太寬鬆，不導到結果頁、只在查詢按鈕上提示使用者多加篩選。
 const RESULT_COUNT_WARN_LIMIT = 250;
@@ -220,13 +237,38 @@ function initAdBanner(){
   banner.classList.remove("hidden");
   bufferAdImpression(AD_BANNERS[currentAdIndex].id);
 }
+// /ads 本機短效快取（SWR）：回訪者在遮罩收掉前就同步畫出廣告（或維持隱藏），
+// 背景抓回的新清單只寫回 localStorage 給下次開頁用，當次絕不中途插入或抽掉橫幅，避免頂部版面跳動。
+const ADS_CACHE_KEY = "wg_cache_ads";
+const ADS_CACHE_TTL_MS = 30 * 60 * 1000;
+function readCachedAds(){
+  const cached = readStoredJson(ADS_CACHE_KEY, null);
+  if (!cached || typeof cached.at !== "number" || !Array.isArray(cached.ads)) return null;
+  if (Date.now() - cached.at >= ADS_CACHE_TTL_MS) return null;
+  return cached.ads.filter(hasWebUrl);
+}
 if (showSiteNotice){
   initAdBanner();
 } else {
-  fetchJson(`${WORKER_BASE}/ads`)
-    .then((data) => { AD_BANNERS = Array.isArray(data.ads) ? data.ads.filter(hasWebUrl) : []; })
-    .catch(() => { AD_BANNERS = []; })
-    .finally(initAdBanner);
+  const cachedAds = readCachedAds();
+  if (cachedAds !== null){
+    AD_BANNERS = cachedAds;
+    initAdBanner();
+    fetchJson(`${WORKER_BASE}/ads`)
+      .then((data) => {
+        const ads = Array.isArray(data.ads) ? data.ads.filter(hasWebUrl) : [];
+        writeStoredJson(ADS_CACHE_KEY, { at: Date.now(), ads });
+      })
+      .catch(() => {});
+  } else {
+    fetchJson(`${WORKER_BASE}/ads`)
+      .then((data) => {
+        AD_BANNERS = Array.isArray(data.ads) ? data.ads.filter(hasWebUrl) : [];
+        writeStoredJson(ADS_CACHE_KEY, { at: Date.now(), ads: AD_BANNERS });
+      })
+      .catch(() => { AD_BANNERS = []; })
+      .finally(initAdBanner);
+  }
 }
 document.querySelector(".ad-banner")?.addEventListener("click", () => {
   if (showSiteNotice) return;
@@ -870,6 +912,7 @@ document.querySelectorAll(".section-search").forEach(input => {
   let overflowFixTimer = null;
   const applySearchFilter = () => {
     filterRaf = 0;
+    if (input.dataset.searchFor === "teacherGrid") ensureAllTeacherPillsRendered();
     const text = input.value.trim().toLowerCase();
     const pills = getGridPills(grid);
     for (let i = 0; i < pills.length; i++){
@@ -913,6 +956,7 @@ document.querySelectorAll(".section-search").forEach(input => {
   const syncClearLabel = () => clearBtn?.setAttribute("aria-label", searchWrap.classList.contains("open") && input.value === "" ? "收合搜尋" : "清除搜尋");
   function setSearchOpen(open){
     if (!toggleBtn || searchWrap.classList.contains("open") === open) return;
+    if (open && input.dataset.searchFor === "teacherGrid") ensureAllTeacherPillsRendered();
     if (!open && input.value !== ""){
       input.value = "";
       input.dispatchEvent(new Event("input"));
@@ -950,7 +994,9 @@ document.querySelectorAll(".section-search").forEach(input => {
 document.querySelectorAll(".more-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     const wrap = document.getElementById(btn.dataset.target);
-    setSectionExpanded(wrap, btn, !wrap.classList.contains("expanded"));
+    const expanding = !wrap.classList.contains("expanded");
+    if (expanding && btn.dataset.target === "teacherWrap") ensureAllTeacherPillsRendered();
+    setSectionExpanded(wrap, btn, expanding);
   });
 });
 
@@ -1118,6 +1164,7 @@ function saveAllSelections(){
   FILTER_GROUPS.forEach(name => saveSelection(name));
 }
 function applyStateToInputs(state, names){
+  if (names.includes("teacher")) ensureTeacherPillsFor(state?.teacher);
   names.forEach(name => {
     const values = new Set(state[name] || []);
     document.querySelectorAll(`input[name="${name}"]`).forEach(input => {
@@ -1254,6 +1301,7 @@ function currentFilterState(){
   return state;
 }
 function applyFilterState(state){
+  ensureTeacherPillsFor(state?.teacher);
   FILTER_GROUPS.forEach(name => {
     const values = new Set(state[name] || []);
     document.querySelectorAll(`input[name="${name}"]`).forEach(input => {
@@ -1741,6 +1789,9 @@ const FILTER_MEMORY_KEYS = [
 document.getElementById("clearFiltersMemoryBtn").addEventListener("click", () => {
   trackEvent("clear_memory", { memory_type: "filters" });
   FILTER_MEMORY_KEYS.forEach(removeStored);
+  // 一併清掉清單與廣告本機快取，作為使用者手動破快取出口。
+  removeStored(FILTER_OPTIONS_CACHE_KEY);
+  removeStored(ADS_CACHE_KEY);
   location.reload(); // 排序與展開狀態是載入時套用的，重新整理最簡單
 });
 document.getElementById("clearFavoritesBtn").addEventListener("click", () => {
@@ -1879,7 +1930,7 @@ if (isVoiceSupported() && navigator.permissions?.query){
   }).catch(() => {}); // 查不到（例如 Safari 不支援 "microphone" descriptor）就維持 "unknown"，退回 onerror 的 fallback
 }
 
-const loadVoiceSearch = createVendorScriptLoader("voice-search.js?v=27", () => !!window.WGVoiceSearch);
+const loadVoiceSearch = createVendorScriptLoader("voice-search.js?v=28", () => !!window.WGVoiceSearch);
 let activeRecognition = null;
 let voiceTimeoutTimer = null;
 let voiceAudioStartTimer = null;
@@ -1925,7 +1976,9 @@ const AUDIO_START_CHECK_MS = 2500;
 // 回來後才非同步渲染的，用到當下不一定已經存在，故意不快取，照舊每次查 document.querySelectorAll。
 const STATIC_LOCK_GROUPS = ["day", "time", "room", "branch"];
 let cachedStaticLockInputs = null;
+let voiceRecordingLocked = false;
 function setVoiceRecordingLock(active){
+  voiceRecordingLocked = active;
   ["resetFiltersBtn", "notifyBtn"].forEach(id => {
     const el = document.getElementById(id);
     el.disabled = active;
@@ -2803,13 +2856,63 @@ async function runScheduleQueryCached(queryState){
 
 let lastResultRows = [];
 let TEACHER_NAMES = [];
+// 老師有上千位，但 #teacherWrap 預設收合在 160px（只看得到前 ~20 位）：初次渲染只先掛前 TEACHER_INITIAL_RENDER_LIMIT 位
+// （必含已勾選／還原目標，80 顆在桌機也已遠超 160px，視覺跟全渲染一模一樣），省下 2,700+ 首屏 DOM 節點；
+// 點「展開全部」或開老師搜尋才補齊其餘節點並同步更新 gridPillsCache，套用最愛／點老師／語音比對時只補命中的幾位。
+const TEACHER_INITIAL_RENDER_LIMIT = 80;
+let pendingTeacherNames = [];
+let renderedTeacherSet = new Set();
 // voice-search.js 的課程/老師詞彙要等 /filterOptions 落地（成功或失敗都算，見 init() 的 finally）才能讀，
-// 這個 promise 讓它知道何時可以安全讀取 courseGrid／teacherGrid，最壞情況 6 秒內一定會 resolve
+// 這個 promise 讓它知道何時可以安全讀取 courseGrid／TEACHER_NAMES，最壞情況 6 秒內一定會 resolve
 // （見 QUERY_GIVE_UP_AFTER_MS）。
 const { promise: filterOptionsSettledPromise, resolve: resolveFilterOptionsSettled } = Promise.withResolvers(); // 舊瀏覽器的備援在 common.js
-function renderTeacherGrid(){
+function renderTeacherGrid(initialWanted = []){
   const checked = new Set(checkedValues("teacher"));
-  renderGrid("teacherGrid", "teacher", sortByClickCount(TEACHER_NAMES, "wg_teacher_clicks").map(n => ({ value: n, label: n, checked: checked.has(n) })));
+  const wanted = new Set([...checked, ...(Array.isArray(initialWanted) ? initialWanted : [])]);
+  const sorted = sortByClickCount(TEACHER_NAMES, "wg_teacher_clicks");
+  const initial = [];
+  const rest = [];
+  for (let i = 0; i < sorted.length; i++){
+    const n = sorted[i];
+    if (i < TEACHER_INITIAL_RENDER_LIMIT || wanted.has(n)) initial.push(n);
+    else rest.push(n);
+  }
+  pendingTeacherNames = rest;
+  renderedTeacherSet = new Set(initial);
+  renderGrid("teacherGrid", "teacher", initial.map(n => ({ value: n, label: n, checked: checked.has(n) })));
+}
+function appendTeacherPills(names){
+  const grid = document.getElementById("teacherGrid");
+  const cachedPills = gridPillsCache.get("teacherGrid");
+  const fragment = document.createDocumentFragment();
+  for (const n of names){
+    renderedTeacherSet.add(n);
+    const pill = makePill("teacher", n, n, false);
+    if (voiceRecordingLocked) pill.querySelector("input").disabled = true;
+    if (cachedPills) cachedPills.push(pill);
+    fragment.appendChild(pill);
+  }
+  grid.appendChild(fragment);
+}
+function ensureTeacherPillsFor(names){
+  if (!pendingTeacherNames.length || !Array.isArray(names) || !names.length) return;
+  const needed = new Set(names.filter(n => !renderedTeacherSet.has(n)));
+  if (!needed.size) return;
+  const toAdd = [];
+  const remaining = [];
+  for (const n of pendingTeacherNames){
+    if (needed.has(n)) toAdd.push(n);
+    else remaining.push(n);
+  }
+  if (!toAdd.length) return;
+  pendingTeacherNames = remaining;
+  appendTeacherPills(toAdd);
+}
+function ensureAllTeacherPillsRendered(){
+  if (!pendingTeacherNames.length) return;
+  const toAdd = pendingTeacherNames;
+  pendingTeacherNames = [];
+  appendTeacherPills(toAdd);
 }
 // 從結果頁按「返回」時只需要依最新點擊次數重新排序既有的老師 pill，不用整個砍掉重建 DOM
 // （這裡曾經每次都呼叫 renderTeacherGrid() 整個重建，Cloudflare Web Analytics 抓到 #backBtn 的
@@ -3480,6 +3583,31 @@ function startNewYearFireworks(){
   });
 }
 
+// /filterOptions 本機快取（SWR）：課表一天只更新兩次，回訪者直接從 localStorage 同步畫完並收遮罩（0ms 等網路），
+// 背景仍會打一次 /filterOptions（帶 no-cache 避開雙層 SWR 舊快取）並把新版寫回快取給下次開頁用，當次不動 DOM（零畫面跳動）。
+// 若網址分享參數帶了快取裡沒有的新課程／老師，則退回等即時請求，避免漏勾。
+const FILTER_OPTIONS_CACHE_KEY = "wg_cache_filter_options";
+const FILTER_OPTIONS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+function readCachedFilterOptions(){
+  const cached = readStoredJson(FILTER_OPTIONS_CACHE_KEY, null);
+  if (!cached || typeof cached.at !== "number") return null;
+  if (Date.now() - cached.at >= FILTER_OPTIONS_CACHE_TTL_MS) return null;
+  if (!Array.isArray(cached.classNames) || !Array.isArray(cached.teacherNames)) return null;
+  if (cached.classNames.length === 0 && cached.teacherNames.length === 0) return null;
+  return { classNames: cached.classNames, teacherNames: cached.teacherNames };
+}
+function saveCachedFilterOptions(data){
+  if (!Array.isArray(data?.classNames) || !Array.isArray(data?.teacherNames)) return;
+  if (data.classNames.length === 0 && data.teacherNames.length === 0) return;
+  writeStoredJson(FILTER_OPTIONS_CACHE_KEY, { at: Date.now(), classNames: data.classNames, teacherNames: data.teacherNames });
+}
+function cacheCoversUrlFilterOptions(cached, urlState){
+  if (!urlState) return true;
+  if (urlState.course && urlState.course.some((c) => !cached.classNames.includes(c))) return false;
+  if (urlState.teacher && urlState.teacher.some((t) => !cached.teacherNames.includes(t))) return false;
+  return true;
+}
+
 async function init(){
   // 已登記的通知（已裝 PWA 且已授權通知才會真的打 API）只有「畫查詢結果的鈴鐺」要用，不必擋在最前面：
   // 這裡先讓它在背景跑，跟 /filterOptions、token 預熱同時進行，到要查詢結果、收掉載入遮罩之前才等它（見 finally）。
@@ -3497,10 +3625,15 @@ async function init(){
     const defaultRoomInput = document.querySelector('input[name="room"][value="團體教室"]');
     if (defaultRoomInput) defaultRoomInput.checked = true;
   }
-  // 分店資料已經寫死在 index.html，只剩 /filterOptions 需要等。
+  // 分店資料已經寫死在 index.html，只剩 /filterOptions 需要資料：
+  // 回訪命中本機快取就直接同步渲染，背景靜默刷新給下次開頁；首次造訪（或網址含新項目）才在遮罩內等即時回應。
   // fetchJson 會檢查 HTTP 狀態：被限流（429）或伺服器錯誤時，回應本身也是 JSON（{"error":...}），
   // 直接 r.json() 會被當成成功，課程與老師清單就變成空的、沒有任何錯誤提示。
-  const filterOptionsPromise = withRetryTimeout(() => fetchJson(`${WORKER_BASE}/filterOptions`), QUERY_RETRY_AFTER_MS, QUERY_GIVE_UP_AFTER_MS);
+  const cachedFilterOptions = readCachedFilterOptions();
+  const useCachedFilterOptions = !!cachedFilterOptions && cacheCoversUrlFilterOptions(cachedFilterOptions, urlState);
+  const filterOptionsPromise = useCachedFilterOptions
+    ? fetchJson(`${WORKER_BASE}/filterOptions`, { cache: "no-cache" }).then(saveCachedFilterOptions).catch(() => {})
+    : withRetryTimeout(() => fetchJson(`${WORKER_BASE}/filterOptions`), QUERY_RETRY_AFTER_MS, QUERY_GIVE_UP_AFTER_MS);
   // 頁面載入就先預熱一張查詢用的 token，大部分情況使用者按查詢時早就備好了，不用多等。
   fetchFreshQueryToken().catch(e => console.error("issueToken 預熱失敗", e));
 
@@ -3514,10 +3647,12 @@ async function init(){
     document.getElementById("branchGrid").innerHTML = '<div class="empty-hint">分店清單讀取失敗，請重新整理頁面再試一次。</div>';
   }
   try{
-    const filterData = await filterOptionsPromise;
+    const filterData = useCachedFilterOptions ? cachedFilterOptions : await filterOptionsPromise;
+    if (!useCachedFilterOptions) saveCachedFilterOptions(filterData);
     TEACHER_NAMES = filterData.teacherNames || [];
     renderGrid("courseGrid", "course", sortByClickCount(filterData.classNames || [], "wg_course_clicks").map(n => ({ value: n, label: n })));
-    renderTeacherGrid();
+    const initialWantedTeachers = (urlState ? urlState.teacher : readStoredJson(selectionKey("teacher"), null)?.teacher) || [];
+    renderTeacherGrid(initialWantedTeachers);
     restoreFilterGroups(urlState, ["course", "teacher"]);
     updateSubmitState();
   } catch(e){

@@ -141,7 +141,12 @@ function courseTerms(){
   return terms;
 }
 function teacherTerms(){
-  const values = new Set([...document.querySelectorAll('#teacherGrid input[name="teacher"]')].map((i) => i.value));
+  // 首屏老師清單改為漸進渲染，正式環境直接讀 script.js 的完整 TEACHER_NAMES（免展開上千顆 DOM 節點）；
+  // 測試環境（test-voice.mjs）未定義 TEACHER_NAMES 時退回讀 #teacherGrid。
+  const source = typeof TEACHER_NAMES !== "undefined" && Array.isArray(TEACHER_NAMES) && TEACHER_NAMES.length
+    ? TEACHER_NAMES
+    : [...document.querySelectorAll('#teacherGrid input[name="teacher"]')].map((i) => i.value);
+  const values = new Set(source);
   const terms = [...values].map((v) => ({ category: "teacher", value: v, term: v }));
   // 別名可以對應到好幾位老師；只收目前老師清單裡真的有的，沒有的略過，全都沒有就整個別名不生效。
   Object.entries(TEACHER_ALIASES).forEach(([term, names]) => {

@@ -614,6 +614,7 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 }
 .mail-disclaimer .section-tag{ flex-shrink:0; cursor:default; font-size:12.5px; }
 .mail-disclaimer .section-tag i{ font-size:13px; }
+.mail-disclaimer .section-tag svg{ width:1.25em; height:1em; font-size:13px; fill:currentColor; flex-shrink:0; }
 #githubLinkIcon, #adminLoginBackBtn, #officialSiteLink{ cursor:pointer; text-decoration:none; }
 #qrCodeBtn, #copyUrlBtn, #privacyBtn, #notifyInfoBtn, #themeToggleBtn, #clearMemoryBtn{ border:none; font-family:inherit; cursor:pointer; }
 #notifyInfoBtn{ background:var(--paper); color:var(--accent); border:1.5px solid var(--line); }

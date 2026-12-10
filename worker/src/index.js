@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { queryClasses } from "./queryClasses.js";
+import { queryClasses, queryClassesCacheKey } from "./queryClasses.js";
 import { runScrape, runScheduledScrape, cleanupStaleBranches } from "./scrape.js";
 import { REMIND_MINUTES_OPTIONS, registerReminder, isAllowedPushEndpoint, cancelReminder, listReminders, dispatchDueReminders } from "./reminders.js";
 import { monthlyNameRankingWithYears, monthlySearchTrend, favoriteStatsCombined, adStatsCombined, reminderStatsCombined, rollupAnalyticsEvents } from "./analytics.js";
@@ -174,11 +174,18 @@ async function verifyToken(getKey, token) {
   return { ok: true, exp: payload.exp, payload };
 }
 
+// 快取已匯入的 CryptoKey（純記憶體物件、不含請求 I/O），同一支 isolate 不用每次簽名／驗證都重跑 importKey；
+// 比對 secret 字串，若環境變數更換會自動重新匯入。
+let cachedHmacKey = null; // { secret, key }
 async function hmacKey(env) {
-  return crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(env.QUERY_TOKEN_SECRET),
+  const secret = env.QUERY_TOKEN_SECRET;
+  if (cachedHmacKey && cachedHmacKey.secret === secret) return cachedHmacKey.key;
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]
   );
+  cachedHmacKey = { secret, key };
+  return key;
 }
 // token 只放 exp（不綁 IP，手機網路常換 IP，綁了會誤傷正常使用者），效期 15 分鐘。
 // 前端過期後會自動拿新 token 重試一次，見 script.js 的 runScheduleQuery。
@@ -213,6 +220,7 @@ function constantTimeEqual(a, b) {
 const ADMIN_SESSION_TTL_MS = 7 * 24 * 3600 * 1000; // 7 天，過期要重新輸入密碼
 const ADMIN_SESSION_SECRET_MIN_LENGTH = 32;
 let warnedWeakSessionSecret = false;
+let cachedAdminSessionKey = null; // { seed, key }
 async function adminSessionKey(env) {
   let seed;
   const secret = env.ADMIN_SESSION_SECRET;
@@ -228,8 +236,11 @@ async function adminSessionKey(env) {
       console.error(`ADMIN_SESSION_SECRET 少於 ${ADMIN_SESSION_SECRET_MIN_LENGTH} 字元，已忽略、退回用 MANUAL_SCRAPE_TOKEN 衍生金鑰`);
     }
   }
+  if (cachedAdminSessionKey && cachedAdminSessionKey.seed === seed) return cachedAdminSessionKey.key;
   const material = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
-  return crypto.subtle.importKey("raw", material, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  const key = await crypto.subtle.importKey("raw", material, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  cachedAdminSessionKey = { seed, key };
+  return key;
 }
 // payload 記錄最初密碼登入時間 authAt：滑動換發只延長 exp、沿用原本的 authAt，
 // 避免已外洩的 session 在登出後 KV 全球同步視窗（約 60 秒）內換票而永久逃過撤銷。
@@ -412,9 +423,17 @@ let knownNamesCache = null; // { at, teachers: Set, courses: Set }
 // /filterOptions 在頁面冷啟動時必打且阻塞載入遮罩，與 knownNamesCache 同樣在 isolate 快取 5 分鐘
 // （直接存組好的 JSON 字串，省去暖 isolate 的 D1 往返；查無資料時不快取，避免暫時狀態卡住）。
 let filterOptionsCache = null; // { at, jsonText }
+// 熱門查詢結果的短效 isolate 快取（課表一天只更兩次，限流與存取紀錄仍在 handler 前照常執行；
+// 只存 <=250 筆且 <=100KB 的已序列化 JSON，命中時同時省下 D1 往返與 JSON.stringify）。
+const QUERY_CLASSES_ISOLATE_TTL_MS = PUBLIC_STATS_CACHE_SECONDS * 1000;
+const QUERY_CLASSES_ISOLATE_MAX_ENTRIES = 200;
+const QUERY_CLASSES_CACHE_MAX_DISPLAYED = 250;
+const QUERY_CLASSES_CACHE_MAX_BYTES = 100 * 1024;
+const queryClassesIsolateCache = new Map(); // normalizedKey -> { at, text }
 function invalidateFilterOptionsCaches() {
   knownNamesCache = null;
   filterOptionsCache = null;
+  queryClassesIsolateCache.clear();
 }
 async function getKnownTeacherCourseNames(env) {
   if (knownNamesCache && Date.now() - knownNamesCache.at < KNOWN_NAMES_TTL_MS) return knownNamesCache;
@@ -557,11 +576,11 @@ function handleScrapeManual({ env, ctx, origin }) {
   const task = (async () => {
     try {
       const summary = await runScrape(env.DB, { onProgress: (text) => writeLine({ type: "log", text }) });
-      invalidateFilterOptionsCaches();
       await writeLine({ type: "result", ...summary });
     } catch (e) {
       await writeLine({ type: "error", message: e.message });
     } finally {
+      invalidateFilterOptionsCaches();
       await writer.close().catch(() => {});
     }
   })();
@@ -807,7 +826,24 @@ const ROUTES = {
     limit: 20, logAccess: true, queryToken: true,
     handler: async ({ req, env, origin }) => {
       const body = await readJson(req);
-      return json(await queryClasses(env.DB, body), 200, origin);
+      const cacheKey = queryClassesCacheKey(body);
+      if (cacheKey) {
+        const hit = queryClassesIsolateCache.get(cacheKey);
+        if (hit && Date.now() - hit.at < QUERY_CLASSES_ISOLATE_TTL_MS) {
+          return jsonText(hit.text, 200, origin);
+        }
+        if (hit) queryClassesIsolateCache.delete(cacheKey);
+      }
+      const result = await queryClasses(env.DB, body);
+      const text = JSON.stringify(result);
+      if (cacheKey && result.displayedCount <= QUERY_CLASSES_CACHE_MAX_DISPLAYED && text.length <= QUERY_CLASSES_CACHE_MAX_BYTES) {
+        queryClassesIsolateCache.delete(cacheKey);
+        if (queryClassesIsolateCache.size >= QUERY_CLASSES_ISOLATE_MAX_ENTRIES) {
+          queryClassesIsolateCache.delete(queryClassesIsolateCache.keys().next().value);
+        }
+        queryClassesIsolateCache.set(cacheKey, { at: Date.now(), text });
+      }
+      return jsonText(text, 200, origin);
     },
   },
 
@@ -1006,7 +1042,11 @@ const ROUTES = {
   // 刪除不在目前分店清單裡的舊課表資料（分店關店/從 branches-seed.js 移除後的孤兒資料）。
   "POST /cleanupStaleBranches": {
     limit: 5, admin: true,
-    handler: async ({ env, origin }) => json(await cleanupStaleBranches(env.DB), 200, origin),
+    handler: async ({ env, origin }) => {
+      const result = await cleanupStaleBranches(env.DB);
+      invalidateFilterOptionsCaches();
+      return json(result, 200, origin);
+    },
   },
 
   // 手動觸發一次分析報表的月度彙總（見 analytics.js），平常由每月排程自動跑，
