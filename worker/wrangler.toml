@@ -22,10 +22,49 @@ binding = "DB"
 database_name = "worldgym-schedule"
 database_id = "ca30eeae-ed11-4952-a2e1-c8c251dada71"
 
-# /queryClasses 的流量限制用（IP + 60 秒窗口的請求次數計數），跟 D1 分開，純粹防濫用不做精確計費。
+# 全站每日額度（留言／語音）、後台登入失敗鎖定、登出撤銷時間，以及沒有對應 ratelimits binding 時的備援。
 [[kv_namespaces]]
 binding = "QUERY_RATE_LIMIT"
 id = "27ad85dc0a2f411fbe0bd4f31451fad3"
+
+# 每 IP 每 60 秒請求限流（Cloudflare Workers 原生 Rate Limiting API）：
+# 在邊緣本機評估（<1ms）並背景同步計數，消除先前 KV 分鐘 bucket 每分鐘首筆 ~450ms 的跨區冷讀取。
+# 對應 worker/src/index.js 的 ROUTES[].limit（5/10/20/30/60），每個等級獨立 namespace_id，
+# 呼叫端 key 帶「路由名:ipKey」讓同等級不同端點各自獨立計數。
+[[ratelimits]]
+name = "RL_5"
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 5
+period = 60
+
+[[ratelimits]]
+name = "RL_10"
+namespace_id = "1002"
+[ratelimits.simple]
+limit = 10
+period = 60
+
+[[ratelimits]]
+name = "RL_20"
+namespace_id = "1003"
+[ratelimits.simple]
+limit = 20
+period = 60
+
+[[ratelimits]]
+name = "RL_30"
+namespace_id = "1004"
+[ratelimits.simple]
+limit = 30
+period = 60
+
+[[ratelimits]]
+name = "RL_60"
+namespace_id = "1005"
+[ratelimits.simple]
+limit = 60
+period = 60
 
 # 語音搜尋的雲端轉文字（POST /transcribeVoice，只有 iOS／iPadOS 用，見 src/index.js 與 docs/voice-search.md）。
 # Workers AI binding 沒有本機模擬，`npm run dev` 本來就是 --remote，所以不影響本機開發。

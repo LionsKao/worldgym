@@ -4,16 +4,16 @@ window.dataLayer = window.dataLayer || [];
 function gtag(){ window.dataLayer.push(arguments); }
 gtag("js", new Date());
 gtag("config", "G-Q7NZN45T0D");
-(function loadGtagOnWindowLoad(){
-  const append = () => {
-    const s = document.createElement("script");
-    s.async = true;
-    s.src = "https://www.googletagmanager.com/gtag/js?id=G-Q7NZN45T0D";
-    document.head.appendChild(s);
-  };
-  if (document.readyState === "complete") append();
-  else window.addEventListener("load", append, { once: true });
-})();
+function onWindowLoad(fn){
+  if (document.readyState === "complete") fn();
+  else window.addEventListener("load", fn, { once: true });
+}
+onWindowLoad(() => {
+  const s = document.createElement("script");
+  s.async = true;
+  s.src = "https://www.googletagmanager.com/gtag/js?id=G-Q7NZN45T0D";
+  document.head.appendChild(s);
+});
 
 // 課表查詢、分店/課程/老師篩選選項都由 Cloudflare Worker + D1 提供（API 網域 WORKER_BASE 在 common.js）。
 // 篩選後結果超過這個筆數就視為條件太寬鬆，不導到結果頁、只在查詢按鈕上提示使用者多加篩選。
@@ -239,8 +239,12 @@ function initAdBanner(){
 }
 // /ads 本機短效快取（SWR）：回訪者在遮罩收掉前就同步畫出廣告（或維持隱藏），
 // 背景抓回的新清單只寫回 localStorage 給下次開頁用，當次絕不中途插入或抽掉橫幅，避免頂部版面跳動。
+// 首次造訪（無快取）則在 init() 收遮罩前給最多 ADS_COLD_WAIT_MS 上限等待；逾時就只寫入快取給下次，當次絕不中途插入造成 CLS。
 const ADS_CACHE_KEY = "wg_cache_ads";
 const ADS_CACHE_TTL_MS = 30 * 60 * 1000;
+const ADS_COLD_WAIT_MS = 150;
+let adsColdFetchPromise = null;
+let adsColdWindowClosed = false;
 function readCachedAds(){
   const cached = readStoredJson(ADS_CACHE_KEY, null);
   if (!cached || typeof cached.at !== "number" || !Array.isArray(cached.ads)) return null;
@@ -261,13 +265,15 @@ if (showSiteNotice){
       })
       .catch(() => {});
   } else {
-    fetchJson(`${WORKER_BASE}/ads`)
+    adsColdFetchPromise = fetchJson(`${WORKER_BASE}/ads`)
       .then((data) => {
         AD_BANNERS = Array.isArray(data.ads) ? data.ads.filter(hasWebUrl) : [];
         writeStoredJson(ADS_CACHE_KEY, { at: Date.now(), ads: AD_BANNERS });
       })
       .catch(() => { AD_BANNERS = []; })
-      .finally(initAdBanner);
+      .finally(() => {
+        if (!adsColdWindowClosed) initAdBanner();
+      });
   }
 }
 document.querySelector(".ad-banner")?.addEventListener("click", () => {
@@ -284,7 +290,7 @@ function isPWAInstalled(){
 }
 
 if ("serviceWorker" in navigator){
-  navigator.serviceWorker.register("sw.js").catch((e) => console.error("service worker 註冊失敗", e));
+  onWindowLoad(() => navigator.serviceWorker.register("sw.js").catch((e) => console.error("service worker 註冊失敗", e)));
 }
 
 function urlBase64ToUint8Array(base64String){
@@ -582,7 +588,10 @@ async function preloadRegisteredReminders(){
   if (!canLoadReminders()) return;
   const seq = reminderListSyncSeq;
   try{
-    const reg = await navigator.serviceWorker.ready;
+    // 尚無 active Service Worker（例如剛裝 PWA 或剛清網站資料）時不可能已有 push subscription，
+    // 直接離開避免在 window.load 註冊 SW 之前白卡在 navigator.serviceWorker.ready。
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg?.active) return;
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
     const list = await fetchMyReminders(sub.endpoint);
@@ -912,8 +921,16 @@ document.querySelectorAll(".section-search").forEach(input => {
   let overflowFixTimer = null;
   const applySearchFilter = () => {
     filterRaf = 0;
-    if (input.dataset.searchFor === "teacherGrid") ensureAllTeacherPillsRendered();
     const text = input.value.trim().toLowerCase();
+    // 老師搜尋改按需掛載：先取消仍在跑的分幀展開（避免下一幀把不符關鍵字的老師塞回結果），
+    // 再只把 pendingTeacherNames 裡真的命中關鍵字的老師補進 DOM，降低打字與清空搜尋的 style recalc／layout 成本（INP）。
+    if (input.dataset.searchFor === "teacherGrid"){
+      cancelTeacherChunkedRender();
+      if (text !== "" && pendingTeacherNames.length > 0){
+        const matched = pendingTeacherNames.filter((n) => n.toLowerCase().includes(text));
+        if (matched.length) ensureTeacherPillsFor(matched);
+      }
+    }
     const pills = getGridPills(grid);
     for (let i = 0; i < pills.length; i++){
       const pill = pills[i];
@@ -956,7 +973,6 @@ document.querySelectorAll(".section-search").forEach(input => {
   const syncClearLabel = () => clearBtn?.setAttribute("aria-label", searchWrap.classList.contains("open") && input.value === "" ? "收合搜尋" : "清除搜尋");
   function setSearchOpen(open){
     if (!toggleBtn || searchWrap.classList.contains("open") === open) return;
-    if (open && input.dataset.searchFor === "teacherGrid") ensureAllTeacherPillsRendered();
     if (!open && input.value !== ""){
       input.value = "";
       input.dispatchEvent(new Event("input"));
@@ -995,7 +1011,15 @@ document.querySelectorAll(".more-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     const wrap = document.getElementById(btn.dataset.target);
     const expanding = !wrap.classList.contains("expanded");
-    if (expanding && btn.dataset.target === "teacherWrap") ensureAllTeacherPillsRendered();
+    if (btn.dataset.target === "teacherWrap"){
+      if (expanding && pendingTeacherNames.length > 0){
+        // 展開全部老師：先同步掛第一批立刻填滿可視區，其餘分幀補齊，避免低階手機一次建立 ~3,000 個 DOM 節點卡住點擊幀（INP）。
+        setSectionExpanded(wrap, btn, true, { useCssLimit: true });
+        ensureAllTeacherPillsChunked(wrap);
+        return;
+      }
+      if (!expanding) cancelTeacherChunkedRender();
+    }
     setSectionExpanded(wrap, btn, expanding);
   });
 });
@@ -2858,15 +2882,25 @@ let lastResultRows = [];
 let TEACHER_NAMES = [];
 // 老師有上千位，但 #teacherWrap 預設收合在 160px（只看得到前 ~20 位）：初次渲染只先掛前 TEACHER_INITIAL_RENDER_LIMIT 位
 // （必含已勾選／還原目標，80 顆在桌機也已遠超 160px，視覺跟全渲染一模一樣），省下 2,700+ 首屏 DOM 節點；
-// 點「展開全部」或開老師搜尋才補齊其餘節點並同步更新 gridPillsCache，套用最愛／點老師／語音比對時只補命中的幾位。
+// 點「展開全部」分幀補齊其餘節點並同步更新 gridPillsCache；搜尋／套用最愛／點老師／語音比對時只按需補命中的項目。
 const TEACHER_INITIAL_RENDER_LIMIT = 80;
+const TEACHER_EXPAND_FIRST_BATCH = 160;
+const TEACHER_EXPAND_FRAME_BATCH = 200;
 let pendingTeacherNames = [];
 let renderedTeacherSet = new Set();
+let teacherChunkRaf = 0;
+function cancelTeacherChunkedRender(){
+  if (teacherChunkRaf){
+    cancelAnimationFrame(teacherChunkRaf);
+    teacherChunkRaf = 0;
+  }
+}
 // voice-search.js 的課程/老師詞彙要等 /filterOptions 落地（成功或失敗都算，見 init() 的 finally）才能讀，
 // 這個 promise 讓它知道何時可以安全讀取 courseGrid／TEACHER_NAMES，最壞情況 6 秒內一定會 resolve
 // （見 QUERY_GIVE_UP_AFTER_MS）。
 const { promise: filterOptionsSettledPromise, resolve: resolveFilterOptionsSettled } = Promise.withResolvers(); // 舊瀏覽器的備援在 common.js
 function renderTeacherGrid(initialWanted = []){
+  cancelTeacherChunkedRender();
   const checked = new Set(checkedValues("teacher"));
   const wanted = new Set([...checked, ...(Array.isArray(initialWanted) ? initialWanted : [])]);
   const sorted = sortByClickCount(TEACHER_NAMES, "wg_teacher_clicks");
@@ -2908,11 +2942,21 @@ function ensureTeacherPillsFor(names){
   pendingTeacherNames = remaining;
   appendTeacherPills(toAdd);
 }
-function ensureAllTeacherPillsRendered(){
-  if (!pendingTeacherNames.length) return;
-  const toAdd = pendingTeacherNames;
-  pendingTeacherNames = [];
-  appendTeacherPills(toAdd);
+function ensureAllTeacherPillsChunked(wrap){
+  cancelTeacherChunkedRender();
+  const pump = (size) => {
+    teacherChunkRaf = 0;
+    if (!wrap?.classList.contains("expanded")) return;
+    if (pendingTeacherNames.length){
+      appendTeacherPills(pendingTeacherNames.splice(0, size));
+    }
+    if (pendingTeacherNames.length){
+      teacherChunkRaf = requestAnimationFrame(() => pump(TEACHER_EXPAND_FRAME_BATCH));
+    } else if (!COLLAPSIBLE_USES_CSS_SIZE){
+      wrap.style.maxHeight = wrap.scrollHeight + "px";
+    }
+  };
+  pump(TEACHER_EXPAND_FIRST_BATCH);
 }
 // 從結果頁按「返回」時只需要依最新點擊次數重新排序既有的老師 pill，不用整個砍掉重建 DOM
 // （這裡曾經每次都呼叫 renderTeacherGrid() 整個重建，Cloudflare Web Analytics 抓到 #backBtn 的
@@ -2934,6 +2978,7 @@ function collapseFilterSections(){
   document.querySelectorAll(".more-btn").forEach(btn => {
     const wrap = document.getElementById(btn.dataset.target);
     if (!wrap.classList.contains("expanded")) return;
+    if (wrap.id === "teacherWrap") cancelTeacherChunkedRender();
     const search = document.querySelector(`.section-search[data-collapsible="${wrap.id}"]`);
     if (search && search.value.trim() !== "") wrap.style.maxHeight = "";
     else setSectionExpanded(wrap, btn, false);
@@ -3410,7 +3455,7 @@ downloadImageBtn.addEventListener("click", async () => {
   await new Promise((r) => setTimeout(r, 0)); // 讓瀏覽器先畫出轉圈圈：html2canvas 跑在主執行緒，直接接著做可能完全沒機會重繪
   try {
     await withTimeout(loadHtml2Canvas(), 10000, "載入");
-    // 確保 Font Awesome 圖示字型已經就緒，避免截圖當下才觸發字型載入／比對拖慢速度；只等 2 秒，等不到就直接截（不當成失敗）
+    // 確保頁面字型（Nunito）已經就緒，避免截圖當下才觸發字型載入拖慢速度；只等 2 秒，等不到就直接截（不當成失敗）
     await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2000))]);
     // iOS Safari 已知的 html2canvas 問題：複製文件之後它會等「文件裡每一張圖」載入完成（沒有逾時），而 loading="lazy"
     // 又藏在隱藏區塊裡的圖（這裡是通知頁的 QR code）在 Safari 永遠不會載入，截圖就永遠卡住。html2canvas 在 WebKit 上是
@@ -3584,7 +3629,7 @@ function startNewYearFireworks(){
 }
 
 // /filterOptions 本機快取（SWR）：課表一天只更新兩次，回訪者直接從 localStorage 同步畫完並收遮罩（0ms 等網路），
-// 背景仍會打一次 /filterOptions（帶 no-cache 避開雙層 SWR 舊快取）並把新版寫回快取給下次開頁用，當次不動 DOM（零畫面跳動）。
+// 背景仍會打一次 /filterOptions（重用 preload 與 5 分鐘邊緣快取）並把新版寫回快取給下次開頁用，當次不動 DOM（零畫面跳動）。
 // 若網址分享參數帶了快取裡沒有的新課程／老師，則退回等即時請求，避免漏勾。
 const FILTER_OPTIONS_CACHE_KEY = "wg_cache_filter_options";
 const FILTER_OPTIONS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -3629,10 +3674,12 @@ async function init(){
   // 回訪命中本機快取就直接同步渲染，背景靜默刷新給下次開頁；首次造訪（或網址含新項目）才在遮罩內等即時回應。
   // fetchJson 會檢查 HTTP 狀態：被限流（429）或伺服器錯誤時，回應本身也是 JSON（{"error":...}），
   // 直接 r.json() 會被當成成功，課程與老師清單就變成空的、沒有任何錯誤提示。
+  // 回訪背景刷新不帶 cache:"no-cache"，才能重用 <link rel="preload" as="fetch" href="/api/filterOptions" crossorigin>
+  // 回應（避免雙重下載與 unused preload 警告）；邊緣與瀏覽器快取最久僅 5 分鐘，對一天更新兩次的課表已足夠新鮮。
   const cachedFilterOptions = readCachedFilterOptions();
   const useCachedFilterOptions = !!cachedFilterOptions && cacheCoversUrlFilterOptions(cachedFilterOptions, urlState);
   const filterOptionsPromise = useCachedFilterOptions
-    ? fetchJson(`${WORKER_BASE}/filterOptions`, { cache: "no-cache" }).then(saveCachedFilterOptions).catch(() => {})
+    ? fetchJson(`${WORKER_BASE}/filterOptions`).then(saveCachedFilterOptions).catch(() => {})
     : withRetryTimeout(() => fetchJson(`${WORKER_BASE}/filterOptions`), QUERY_RETRY_AFTER_MS, QUERY_GIVE_UP_AFTER_MS);
   // 頁面載入就先預熱一張查詢用的 token，大部分情況使用者按查詢時早就備好了，不用多等。
   fetchFreshQueryToken().catch(e => console.error("issueToken 預熱失敗", e));
@@ -3674,6 +3721,12 @@ async function init(){
       await Promise.race([preloadRemindersPromise, new Promise((resolve) => setTimeout(resolve, QUERY_GIVE_UP_AFTER_MS))]);
       searchTriggerSource = "shared_url";
       autoSearchRendered = await runSearchAndShowResults(currentFilterState());
+    }
+    // 首次造訪無廣告快取時，在收遮罩前最多等 ADS_COLD_WAIT_MS（150ms）：
+    // 命中邊緣快取通常 <50ms 就能在遮罩下畫完（零 CLS）；逾時就關掉當次渲染視窗，只存快取給下次開頁，絕不中途插入頂部。
+    if (adsColdFetchPromise){
+      await Promise.race([adsColdFetchPromise, new Promise((resolve) => setTimeout(resolve, ADS_COLD_WAIT_MS))]);
+      adsColdWindowClosed = true;
     }
     // 跨年煙火：遮罩還蓋著時先（淺色模式）由白漸變成黑，變完才收遮罩（一般日子這行是立刻 false）。
     const newYearReady = await newYearPrepare();

@@ -60,7 +60,8 @@ function collect(readText) {
     const text = readText(file);
     if (text == null) continue;
     for (const raw of pick(text)) {
-      const value = raw.startsWith(SITE_ORIGIN) ? raw.slice(SITE_ORIGIN.length) : raw;
+      const stripped = raw.startsWith(SITE_ORIGIN) ? raw.slice(SITE_ORIGIN.length) : raw;
+      const value = stripped.startsWith("/") ? stripped.slice(1) : stripped;
       if (!ASSET_PATTERN.test(value)) continue;
       const [p, query = ""] = value.split("?");
       if (EXEMPT.has(p)) continue;

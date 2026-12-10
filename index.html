@@ -66,24 +66,12 @@
 <meta name="theme-color" content="#e8604c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preload" as="fetch" href="/api/filterOptions" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
-<style>
-/* cdnjs 的 Font Awesome all.min.css 把圖示字型設成 font-display:block（載入完成前圖示直接不顯示）。
-   瀏覽器對重複 @font-face 是「先宣告的贏」，所以這段要排在下面 Font Awesome <link> 之前，
-   才能用同樣的 family/weight/style/src 把 font-display 換成 swap（載入完成前先空白，不擋整段文字消失）。
-   只覆寫實際會用到的 fa-solid，不動 brands（GitHub 已改 inline SVG）與 regular（沒在用）。*/
-@font-face{
-  font-family:"Font Awesome 6 Free"; font-style:normal; font-weight:900; font-display:swap;
-  src:url(https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/webfonts/fa-solid-900.woff2) format("woff2");
-}
-</style>
-<link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous">
-<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous"></noscript>
 <script src="theme-init.js?v=3"></script>
-<link rel="stylesheet" href="style.css?v=161">
+<link rel="stylesheet" href="fa-icons.css?v=1">
+<link rel="stylesheet" href="style.css?v=162">
 <style>#loadingOverlay{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--paper,#fff);z-index:9999;}</style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8513ca23d1fc42f2af05b18ff29c709d"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
@@ -97,7 +85,7 @@
   </div>
 </div>
 
-<div class="page">
+<main class="page">
   <div class="hero">
     <h1><span class="visually-hidden">World Gym（WG）</span><span class="c1">課表</span><span class="c2">查詢</span></h1>
   </div>
@@ -469,10 +457,11 @@
     </div>
   </div>
 
-  <footer class="site-about visually-hidden">
-    <p>這是一個<strong>非官方</strong>的 World Gym（WG）團體課表查詢工具，可依星期、分店、課程、老師快速篩選台灣各分店的團體課表，可以把常用篩選設定為「最愛」。網頁載入快速且資料每日自動更新，解決官方網站無法跨分店查課的痛點。</p>
-  </footer>
-</div>
+</main>
+
+<footer class="site-about visually-hidden">
+  <p>這是一個<strong>非官方</strong>的 World Gym（WG）團體課表查詢工具，可依星期、分店、課程、老師快速篩選台灣各分店的團體課表，可以把常用篩選設定為「最愛」。網頁載入快速且資料每日自動更新，解決官方網站無法跨分店查課的痛點。</p>
+</footer>
 
 <div class="submit-btn-wrap back-btn-wrap hidden" id="backBtnWrap">
   <button type="button" class="submit-btn pink-btn" id="addFavoriteBtn" aria-label="加到最愛"><i class="fa-solid fa-heart"></i></button>
@@ -671,8 +660,8 @@
   </div>
 </dialog>
 
-<script src="load-guard.js?v=1"></script>
-<script src="common.js?v=16"></script>
-<script src="script.js?v=274"></script>
+<script src="load-guard.js?v=1" defer></script>
+<script src="common.js?v=16" defer></script>
+<script src="script.js?v=275" defer></script>
 </body>
 </html>

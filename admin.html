@@ -8,23 +8,11 @@
 <title>⚡</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
-<style>
-/* cdnjs 的 Font Awesome all.min.css 把圖示字型設成 font-display:block（載入完成前圖示直接不顯示）。
-   瀏覽器對重複 @font-face 是「先宣告的贏」，所以這段要排在下面 Font Awesome <link> 之前，
-   才能用同樣的 family/weight/style/src 把 font-display 換成 swap。
-   只覆寫實際會用到的 fa-solid，不動 brands 與 regular（沒在用）。*/
-@font-face{
-  font-family:"Font Awesome 6 Free"; font-style:normal; font-weight:900; font-display:swap;
-  src:url(https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/webfonts/fa-solid-900.woff2) format("woff2");
-}
-</style>
-<link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous">
-<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous"></noscript>
 <script src="css-async.js?v=1"></script>
-<link rel="stylesheet" href="style.css?v=161">
+<link rel="stylesheet" href="fa-icons.css?v=1">
+<link rel="stylesheet" href="style.css?v=162">
 <style>
   .admin-link-row{ display:flex; gap:6px; flex-wrap:wrap; margin-top:14px; }
   .admin-link-btn{
@@ -123,7 +111,7 @@
   </div>
 </dialog>
 
-<div class="page hidden" id="adminPage">
+<main class="page hidden" id="adminPage">
   <div class="hero">
     <h1><span class="c1">課表</span><span class="c2">管理</span></h1>
   </div>
@@ -245,7 +233,7 @@
       </div>
     </div>
   </div>
-</div>
+</main>
 
 <div class="submit-btn-wrap hidden" id="adminBackBtnWrap">
   <span class="tooltip-wrap">
@@ -265,8 +253,8 @@
   </div>
 </dialog>
 
-<script src="vendor/chart.umd.min.js?v=1"></script>
-<script src="common.js?v=16"></script>
-<script src="admin.js?v=54"></script>
+<script src="vendor/chart.umd.min.js?v=1" defer></script>
+<script src="common.js?v=16" defer></script>
+<script src="admin.js?v=54" defer></script>
 </body>
 </html>

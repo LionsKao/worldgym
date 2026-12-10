@@ -1,7 +1,7 @@
 // 發佈前打包靜態網站到根目錄 dist/（在 worker/ 下執行 npm run build:pages）：
 // - 只收網站實際要公開的檔案，排除 worker/、hosting/、docs/、*.md、.claude/ 等
-// - 用 wrangler 內建的 esbuild 壓縮自寫 JS／CSS（純 transform、不 bundle、保留所有跨檔全域變數名稱）
-// - load-guard.js／theme-init.js／css-async.js／ga-init.js 鎖定 ES5 目標，確保舊瀏覽器仍跑得動
+// - 用 esbuild 壓縮自寫 JS／CSS（純 transform、不 bundle、保留所有跨檔全域變數名稱）
+// - load-guard.js／theme-init.js／css-async.js 鎖定 ES5 目標，確保舊瀏覽器仍跑得動
 // - 產出後仍從 repo 根目錄執行 wrangler pages deploy dist（wrangler 會自動一起打包根目錄的 functions/）
 import fs from "node:fs";
 import path from "node:path";
@@ -51,10 +51,9 @@ const LEGACY_JS_FILES = [
   { file: "theme-init.js", required: true },
   { file: "css-async.js", required: true },
   { file: "load-guard.js", required: true },
-  { file: "ga-init.js", required: false },
 ];
 
-const CSS_FILES = ["style.css"];
+const CSS_FILES = ["style.css", "fa-icons.css"];
 
 function formatKb(bytes) {
   return `${(bytes / 1024).toFixed(1)} KB`;

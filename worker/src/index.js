@@ -77,11 +77,12 @@ async function cachedStats(key, compute) {
   return value;
 }
 
-// --- /queryClasses 防濫用：流量限制(KV) + 短效 HMAC token ---
+// --- 防濫用限流（Workers 原生 Rate Limiting API）＋ 全站每日額度（KV）---
 // 只是拉高濫用成本，不是真的能擋住所有非瀏覽器直接呼叫（見 README 相關討論），
 // 所以刻意選簡單、低成本的做法，不追求密碼學等級的嚴謹。
 
-// KV 計數器：這個 key 目前的計數還沒到 limit 就 +1 並回傳 true，否則回傳 false。KV 帶 expirationTtl 自動過期，不用額外清理；
+// KV 計數器（全站每日額度，與沒有對應 ratelimits binding 時的備援）：
+// 這個 key 目前的計數還沒到 limit 就 +1 並回傳 true，否則回傳 false。KV 帶 expirationTtl 自動過期，不用額外清理；
 // put 用 waitUntil 不擋回應。**不是原子操作**（讀跟寫之間別的請求可以插進來，同一個 key 短時間大量寫入也可能被 KV 限速），
 // 爆量時會少算，所以只能當「大致」的上限；要硬上限得改用 D1 的 UPDATE ... RETURNING 之類的原子計數。
 async function takeKvQuota(env, ctx, key, limit, ttlSeconds) {
@@ -94,10 +95,25 @@ async function takeKvQuota(env, ctx, key, limit, ttlSeconds) {
 function takeDailyBudget(env, ctx, name, limit) {
   return takeKvQuota(env, ctx, `${name}-daily:${todayIsoTaipei()}`, limit, 172800);
 }
-// 每 IP 每 60 秒窗口的請求次數上限打點。ipKey 是 util.js 的 ipLimitKey() 的結果（IPv6 以 /64 為單位），不是原始位址。
-async function checkRateLimit(env, kvKeyPrefix, ipKey, limit, ctx) {
+// 每 IP 每 60 秒窗口的請求次數上限：優先走 wrangler.toml 定義的 Cloudflare Workers 原生 [[ratelimits]] binding
+// （邊緣本機 <1ms 評估、背景同步，消除 KV 分鐘 bucket 每分鐘首筆 ~450ms 的跨區冷讀取，同時保有跨 isolate 限流效力）；
+// 若未來 ROUTES 新增了還沒建對應 binding 的 limit 值（或測試環境未注入 binding），退回 KV 限流避免 fail-open 或 500。
+// ipKey 是 util.js 的 ipLimitKey() 的結果（IPv6 以 /64 為單位），不是原始位址。
+const RATE_LIMIT_BINDINGS = {
+  5: "RL_5",
+  10: "RL_10",
+  20: "RL_20",
+  30: "RL_30",
+  60: "RL_60",
+};
+async function checkRateLimit(env, routeName, ipKey, limit, ctx) {
+  const limiter = Object.hasOwn(RATE_LIMIT_BINDINGS, limit) ? env[RATE_LIMIT_BINDINGS[limit]] : null;
+  if (limiter?.limit) {
+    const { success } = await limiter.limit({ key: `${routeName}:${ipKey}` });
+    return success;
+  }
   const windowBucket = Math.floor(Date.now() / 60000);
-  return takeKvQuota(env, ctx, `${kvKeyPrefix}:${ipKey}:${windowBucket}`, limit, 90);
+  return takeKvQuota(env, ctx, `rl:${routeName}:${ipKey}:${windowBucket}`, limit, 90);
 }
 
 // /issueToken、/queryClasses 存取紀錄，事後才有辦法查是不是被爬蟲/腳本大量打（見 query_access_log）。
@@ -312,7 +328,7 @@ function clearAdminFailures(env, ctx, ipKey) {
 }
 
 // --- 端點 ---
-// 每個端點是 ROUTES 裡的一列，key 是 "METHOD /path"。限流（KV key 前綴就是路徑名，例如 rl:ads）、
+// 每個端點是 ROUTES 裡的一列，key 是 "METHOD /path"。限流（優先走原生 [[ratelimits]] binding，見 RATE_LIMIT_BINDINGS）、
 // 後台驗證、找不到路由、例外都由 fetch() 統一處理，handler 只管自己的業務邏輯：
 //   limit     每個 IP 每 60 秒的請求上限，超過回 429
 //   admin     true = 要帶有效的後台 session token，沒帶回 403（先限流、再驗證，限流超過就不會多做驗證）
@@ -1107,7 +1123,7 @@ export default {
       const name = url.pathname.slice(1);
       const ip = req.headers.get("CF-Connecting-IP") || "unknown";
       const ipKey = ipLimitKey(ip); // 限流與登入鎖定的 key；IPv6 以 /64 為單位，攻擊者在同一段內換位址不會重置額度
-      const allowed = await checkRateLimit(env, `rl:${name}`, ipKey, route.limit, ctx);
+      const allowed = await checkRateLimit(env, name, ipKey, route.limit, ctx);
       if (route.logAccess) logQueryAccess(env, ctx, name, ip, req.headers.get("User-Agent") || "", !allowed);
       if (!allowed) return json({ error: "rate_limited" }, 429, origin);
       if (route.admin && !(await isAdminRequest(req, env))) {

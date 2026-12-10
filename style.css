@@ -568,7 +568,9 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 .fav-item.pressing{ transform:scale(.94); }
 /* 彩虹底色的最愛有四種：鮮豔的 .fav-rainbow（不會動）／.fav-rainbow-flow（流動，FAV_EDIT_NOTICE 提示 pill 也用它），
    奶油色系的 .fav-cream（不會動）／.fav-cream-flow（流動）。形狀都沿用 .fav-item。 */
-.fav-item.fav-rainbow, .fav-item.fav-rainbow-flow, .fav-item.fav-cream, .fav-item.fav-cream-flow, .fav-item.fav-xmas-stripe{ text-shadow:0 1px 2px rgba(0,0,0,.45); }
+.fav-item:is(.fav-rainbow, .fav-rainbow-flow, .fav-cream, .fav-cream-flow, .fav-xmas-stripe){ text-shadow:0 1px 2px rgba(0,0,0,.45); }
+/* fa-icons.css 以 CSS mask 繪製圖示，不吃 text-shadow；用 drop-shadow 補回彩虹／奶油／聖誕斜紋底色上的圖示對比 */
+.fav-item:is(.fav-rainbow, .fav-rainbow-flow, .fav-cream, .fav-cream-flow, .fav-xmas-stripe) i{ filter:drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 /* 聖誕的 .fav-xmas-stripe：紅綠糖果斜紋，不會動（永久保留的晶片樣式） */
 .fav-item.fav-xmas-stripe{ background:var(--xmas-stripe); }
 .fav-item.fav-rainbow{ background:linear-gradient(135deg,var(--rainbow-stops)); }
@@ -593,7 +595,7 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
   30%{ opacity:1; transform:scale(1.08); max-width:var(--fav-w); }
   100%{ opacity:0; transform:scale(.4); max-width:0; padding-left:0; padding-right:0; margin-right:-6px; }
 }
-.fav-item i{ padding-right:6px; position:relative; top:2px; } /* 圖示的視覺中心比中文字高，往下推才對齊（1px 還是偏高，所以是 2px） */
+.fav-item i{ padding-right:6px; }
 
 .active-filters{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 .active-filter-tag{
