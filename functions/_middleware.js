@@ -63,7 +63,7 @@ function isBlockedPath(pathname) {
   if (BLOCKED_TOP_DIRS.has(segments[0])) return true;
   // 點開頭的檔案/目錄一律擋，只有 .well-known（憑證驗證、安全聯絡資訊等標準用途）放行。
   if (segments.some((seg) => seg.startsWith(".") && seg !== ".well-known")) return true;
-  return decoded.endsWith(".md");
+  return decoded.endsWith(".md") || decoded.endsWith(".toml");
 }
 
 export async function onRequest(context) {

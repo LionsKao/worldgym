@@ -4,11 +4,12 @@
 // 不能再宣告同名的）。改了這個檔案要同步更新兩個 html 裡 common.js 的 ?v= 版號。
 
 // 打自家 Worker API 的網址：前台與後台共用這一份。
-// 待 Cloudflare Pages（worldgym）Production 設定好 Service Binding（API -> worldgym-api）後，
-// 可切回 location.hostname === "worldgym.pages.dev" ? "/api" : "https://worldgym-api.lions2100.workers.dev"
-// 以走同源代理（functions/api/[[path]].js）與邊緣快取。
+// 正式站（worldgym.pages.dev）走同源 /api（由 functions/api/[[path]].js 透過 Service Binding API 直連 worldgym-api，
+// 省掉跨網域 TLS 與 POST 的 CORS preflight，並吃 Pages 邊緣快取）；本機開發與預覽站直接打 Worker 網域。
 // 改網域時還要同步改 _headers 的 CSP connect-src 與 Worker 的 ALLOWED_ORIGINS。
-const WORKER_BASE = "https://worldgym-api.lions2100.workers.dev";
+const WORKER_BASE = location.hostname === "worldgym.pages.dev"
+  ? "/api"
+  : "https://worldgym-api.lions2100.workers.dev";
 
 function pad2(n){
   return String(n).padStart(2, "0");

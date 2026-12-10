@@ -1,0 +1,15 @@
+# Cloudflare Pages（worldgym）設定：由本檔統一管理 Production 綁定（D1 與 Service Binding）。
+# pages_build_output_dir 維持 "/" 相容無 build command 的 Git 部署；手動發佈壓縮版由 CLI 指定 dist/（見 worker/scripts/build-pages.mjs）。
+name = "worldgym"
+pages_build_output_dir = "/"
+compatibility_date = "2026-08-12"
+
+[[env.production.d1_databases]]
+database_id = "ca30eeae-ed11-4952-a2e1-c8c251dada71"
+binding = "DB"
+database_name = "DB"
+
+# 同源 /api/* 代理（functions/api/[[path]].js）零跳數直連後端 Worker，省掉跨網域 TLS 與 CORS preflight，並啟用邊緣快取。
+[[env.production.services]]
+binding = "API"
+service = "worldgym-api"
