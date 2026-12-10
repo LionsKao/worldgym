@@ -1,6 +1,6 @@
 # 🏋️ World Gym 課表查詢
 
-查詢 World Gym 台灣各分店團體課表的網站。前端是純靜態頁面（沒有 build step、沒有框架），後端用 Cloudflare Worker + D1 資料庫，靜態站放在 Cloudflare Pages。
+查詢 World Gym 台灣各分店團體課表的網站。前端是純靜態頁面（沒有框架，發佈前以 esbuild 壓縮輸出 `dist/`），後端用 Cloudflare Worker + D1 資料庫，靜態站放在 Cloudflare Pages（經同源 `/api/*` Service Binding 串接 Worker）。
 
 這是使用 Claude 寫的。
 
@@ -29,11 +29,11 @@
 
 ```
 .
-├── index.html / script.js / style.css   # 前台：課表查詢頁、首頁廣告橫幅、首頁公開排行報表
-├── common.js                            # 前後台共用：API 網域 WORKER_BASE、補零、HTML 跳脫、fetchJson、舊瀏覽器備援（toSorted、Promise.withResolvers、<dialog>）、modal 開關 openModal、自製下拉選單、日期加減與月份計算、折線圖工廠、下拉重新整理
-├── ga-init.js                           # GA4 初始化（只有 index.html 載入，必須同步載入；因 CSP 不允許 inline script 而獨立成檔）
-├── theme-init.js                        # 淺色／深色主題初始化，並讓 <meta name="color-scheme"> 跟著主題（只有 index.html 載入，必須同步載入、趕在第一次繪製前套用；同樣為了 CSP）
-├── css-async.js                         # 非阻塞載入 Font Awesome CSS（同樣是為了 CSP；index.html、admin.html 都載入）
+├── index.html / script.js / style.css   # 前台：課表查詢頁、首頁廣告橫幅、首頁公開排行報表（GA4 初始化已併入 script.js）
+├── fa-icons.css                         # 本地精簡版 Font Awesome 6.5.2 Free Solid 圖示（75 顆原版 SVG，免外部 CDN）
+├── common.js                            # 前後台共用：API 路徑 WORKER_BASE（正式站走同源 /api）、補零、HTML 跳脫、fetchJson、舊瀏覽器備援、openModal、自製下拉、日期計算、折線圖工廠、下拉重新整理
+├── theme-init.js                        # 淺色／深色主題初始化、同步 <meta name="color-scheme"> 並啟用預載樣式表（<head> 同步載入，因 CSP 獨立成檔）
+├── css-async.js                         # admin.html 非阻塞載入 Google Fonts（同樣為了 CSP）
 ├── load-guard.js                        # 載入保險（只有 index.html 載入）：script.js 載入失敗或載入遮罩蓋太久時，在遮罩上顯示說明與「重新整理」鈕
 ├── newyear-fireworks.js                 # 跨年煙火彩蛋，只在期間內動態載入（過期可刪，見 docs/easter-eggs.md）
 ├── voice-search.js                      # 語音搜尋的比對引擎（分店／課程／老師／星期／時段／教室），第一次點麥克風才動態載入
@@ -46,17 +46,20 @@
 ├── GA_EVENTS.md                         # 前端送出的 GA4 事件清單
 ├── 403.html / 404.html / robots.txt / sitemap.xml / llms.txt   # sitemap.xml 與 llms.txt 是動態版失敗時的備援靜態檔
 ├── _headers                             # Pages 回應標頭：CSP 等安全標頭、CSS／JS／icon 的 30 天快取
+├── wrangler.toml                        # Cloudflare Pages（worldgym）Production 綁定：D1（DB）與 Service Binding（API -> worldgym-api）
 ├── functions/                           # Cloudflare Pages Functions（跟靜態站一起部署）
-│   ├── _middleware.js                   #   只放行台灣 IP（爬蟲例外）、擋掉不屬於網站的檔案（worker/、*.md、點開頭的檔案）
+│   ├── _middleware.js                   #   只放行台灣 IP（爬蟲例外）、擋掉不屬於網站的檔案（worker/、dist/、*.md、*.toml、點開頭檔）
+│   ├── api/[[path]].js                  #   同源 /api/* 代理：透過 Service Binding API 直連 Worker 並對公開 GET 接邊緣快取
 │   ├── index.js                         #   單一分店網址在伺服器端注入課表
 │   ├── sitemap.xml.js / llms.txt.js     #   動態 sitemap 與 llms.txt
 │   └── _lib/                            #   注入、sitemap、llms 的實作與共用工具
 ├── hosting/                             # 只用於本機開發：dev.mjs 啟動 wrangler 靜態伺服器（不是正式部署目標）
 ├── docs/screenshot.png
 └── worker/                              # Cloudflare Worker API
-    ├── wrangler.toml                    #   D1 / KV 綁定、cron 排程
+    ├── wrangler.toml                    #   D1 / KV / AI / 5 組 [[ratelimits]] 綁定、Observability 與 cron 排程
     ├── schema.sql                       #   D1 完整 schema（只能對全新資料庫執行，見檔頭警告）
     ├── migrations/                      #   針對既有正式資料庫的單張 table migration
+    ├── scripts/build-pages.mjs          #   發佈 Pages 前以 esbuild 壓縮自寫 JS／CSS 輸出至 dist/（npm run build:pages）
     ├── scripts/check-branches.mjs       #   分店清單一致性檢查（npm run check:branches）
     ├── scripts/check-versions.mjs       #   靜態資源 ?v= 版號檢查（npm run check:versions）
     ├── scripts/test-voice.mjs           #   語音搜尋比對引擎的回歸測試（npm run test:voice；案例 voice-cases.mjs、課程老師快照 voice-fixtures.json）
@@ -199,7 +202,7 @@ Pages（`functions/_middleware.js`）與 Worker 都只放行台灣 IP（拿不�
 
 課表查詢是最耗 D1 讀取的端點，公開給匿名訪客用，做不到真正的私有 API，只能拉高濫用成本：
 
-1. **流量限制**：每 IP（IPv6 以 /64 為單位，避免在同一段內換位址重置額度）每 60 秒 20 次（`/queryClasses`）／10 次（`/issueToken`），用 KV（`QUERY_RATE_LIMIT`）記 fixed-window 計數，超過回 `429`。KV 是最終一致、讀後寫也不是原子操作，所以這只是「夠用的防濫用」，不是精確計費。
+1. **流量限制**：每 IP（IPv6 以 /64 為單位，避免在同一段內換位址重置額度）每 60 秒 20 次（`/queryClasses`）／10 次（`/issueToken`），優先走 Cloudflare Workers 原生 `[[ratelimits]]` binding（邊緣本機評估並背景同步，超過回 `429`；缺 binding 時退回 KV `QUERY_RATE_LIMIT` 備援）。這套機制為「夠用的防濫用」，不是精確計費。
 2. **短效 HMAC token**：`GET /issueToken` 發 15 分鐘效期的 token（payload 只有 `exp`，用 `QUERY_TOKEN_SECRET` 簽名）；`/queryClasses` 沒帶對的 token 回 `401`，並用 `token_invalid`／`token_expired` 區分。前端頁面載入時預熱一張，過期時自動重拿並重試一次，使用者無感。
 3. **前端查詢結果快取**：同一組條件 5 分鐘內重複查詢（查詢、返回、再查）直接用裝置上的結果，不再打 API；只存在頁面記憶體，重新整理或隔一段時間再回來就會重新要資料。
 4. **結果筆數上限**：`RESULT_HARD_CAP = 600`。前端本來就在超過 250 筆時整包不顯示，後端沒必要把全表撈出來又被丟棄；600 比前端門檻高，正常情況不受影響。
@@ -214,7 +217,7 @@ Pages（`functions/_middleware.js`）與 Worker 都只放行台灣 IP（拿不�
 
 所有頁面帶 `Content-Security-Policy`、`X-Frame-Options: DENY`（後台不能被嵌入）、`Strict-Transport-Security`、`Permissions-Policy`（`geolocation=(self)` 給分店依距離篩選、`microphone=(self)` 給語音搜尋，後者只在首頁；後台與 403／404 頁收回麥克風）等標頭，設定在 [`_headers`](_headers)。重點：
 
-- `script-src` **不含 `'unsafe-inline'`**：頁面裡不能寫 inline `<script>` 或 `onclick=`／`onload=` 之類的 inline 事件處理（會被擋，而且是靜默失效），要用外部檔，這也是 `ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js` 獨立成檔的原因。
+- `script-src` **不含 `'unsafe-inline'`**：頁面裡不能寫 inline `<script>` 或 `onclick=`／`onload=` 之類的 inline 事件處理（會被擋，而且是靜默失效），要用外部檔，這也是 `theme-init.js`、`css-async.js`、`load-guard.js` 獨立成檔的原因。
 - **新增任何外部來源（CDN、字型、分析服務、新的 API 網域）都要同步改 CSP**。改完用本機開發伺服器（會套用 `_headers`）載入頁面，看主控台有沒有 `violates the following Content Security Policy`。萬用字元 `*.example.com` **不包含** `example.com` 本身，要另外列。
 - 本機載入時 Cloudflare Web Analytics beacon 會出現 CORS 錯誤，是因為 localhost 不是它登記的網域，與 CSP 無關，可忽略。
 
@@ -233,11 +236,11 @@ Pages（`functions/_middleware.js`）與 Worker 都只放行台灣 IP（拿不�
 
 ## ⚡ 靜態資源快取
 
-CSS、JS、icon（`style.css`、`script.js`、`common.js`、`admin.js`、`ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js`、`voice-search.js`、`vendor/`、`icons/`、`favicon.ico`）一律走 `_headers` 快取 30 天，搭配引用處的 `?v=` 版號：**檔案內容改了，就要把引用它的地方（`index.html`／`admin.html`／`403.html`／`404.html`、`manifest.json`、`sw.js`）的版號加一**，否則使用者最久一個月看到舊的。`style.css` 四個頁面要用同一個版號；`common.js` 同時被兩個頁面引用，兩邊的版號要一起改。`sw.js` 不長快取（Service Worker 要能隨時更新），`favicon.ico` 是瀏覽器自己請求的、沒辦法帶版號。
+CSS、JS、icon（`style.css`、`fa-icons.css`、`script.js`、`common.js`、`admin.js`、`theme-init.js`、`css-async.js`、`load-guard.js`、`voice-search.js`、`newyear-fireworks.js`、`vendor/`、`icons/`、`favicon.ico`）一律走 `_headers` 快取 30 天，搭配引用處的 `?v=` 版號：**檔案內容改了，就要把引用它的地方（`index.html`／`admin.html`／`403.html`／`404.html`、`manifest.json`、`sw.js`）的版號加一**，否則使用者最久一個月看到舊的。`style.css` 四頁、`fa-icons.css` 三頁、`common.js` 兩頁各自要用同一個版號。`sw.js` 不長快取（Service Worker 要能隨時更新），`favicon.ico` 是瀏覽器自己請求的、沒辦法帶版號。
 
 版號是人工維護的，改完 CSS／JS／icon 請跑檢查（只讀檔）：`cd worker && npm run check:versions -- --base=origin/main`，會抓「引用沒帶版號、同一個檔案各處版號不一致、檔案內容改了版號沒加」。
 
-圖示從 cdnjs 載入完整的 Font Awesome 套件，`<link>` 帶 `integrity`（SRI）。**升級版本時要同步更新 hash**，否則瀏覽器會因為內容與簽章對不上而整份擋掉、圖示全部消失：下載新版 `all.min.css` 後用 `openssl dgst -sha384 -binary all.min.css | openssl base64 -A` 算新的。
+圖示改為本地精簡版 `fa-icons.css`（收錄全站實際用到的 75 顆 Font Awesome 6.5.2 Free Solid 原版 SVG，以 CSS `mask-image` 繪製，零外部 CDN 請求與零 FOIT）；未來若需新增未收錄的 `fa-*` 圖示，補進 `fa-icons.css` 並加版號即可。
 
 ## 🛠️ 本機開發
 
@@ -298,37 +301,29 @@ npm run check:branches -- --base=origin/main
 
 ## 🚀 部署
 
-**push 到 `main` 就會自動部署，而且是兩個一起**：
+- **Worker（`worldgym-api`）**：push 到 `main` 即由 Cloudflare Workers Builds 自動部署（根目錄 `worker`、指令 `npx wrangler deploy`，監看路徑 `*`）；非生產分支會以 `wrangler versions upload` 建預覽版本。需要立刻手動上線可跑 `cd worker && npm run deploy`。
+- **靜態站（Cloudflare Pages `worldgym`）**：**Git 自動部署目前已關閉**，改為發佈前先以 esbuild 壓縮至 `dist/`，再從 repo 根目錄手動部署（會一併打包 `functions/` 並套用根目錄 `wrangler.toml` 的 Production 綁定 `DB` 與 `API`）：
 
-- **靜態站**：Cloudflare Pages 專案 `worldgym`（含 `functions/`）。
-- **Worker**：Cloudflare Workers Builds（Dashboard → worldgym-api → 設定 → 建置，根目錄 `worker`，部署指令 `npx wrangler deploy`，監看路徑 `*`，所以**任何**檔案有變動的 push 都會觸發一次 Worker 建置）。
+```bash
+cd worker && npm run build:pages
+# 回到 repo 根目錄執行（先確認 git status 乾淨；PowerShell 5.1 不支援 && 請分兩行）
+worker/node_modules/.bin/wrangler pages deploy dist --branch main
+```
 
-所以沒有「只 push、先不部署 Worker」這個選項；想先不上線就推到別的分支（只會建預覽版本，不影響線上）。Worker 的 D1 migration **不會**自動執行：改了 schema 要先執行 migration，再 push：
+Worker 的 D1 migration **不會**自動執行：改了 schema 要先執行 migration，再部署：
 
 ```bash
 cd worker
-npx wrangler d1 execute worldgym-schedule --remote --file=migrations/xxx.sql
+npx wrangler d1 execute worldgym-schedule --remote --file=migrations/xxx.sql --yes
 ```
 
 `worker/schema.sql` 是建立全新資料庫用的完整版本（大部分的表前面有 `DROP TABLE`，也有幾張沒有，**只能對全新資料庫執行**，對既有資料庫重跑會先刪掉資料再中途報錯）；要對既有正式資料庫追加改動，請新增 `worker/migrations/` 底下的檔案。
 
-### 手動部署（不經 push）
+手動部署 Pages 一定要在 **repo 根目錄**執行（不要在 `hosting/` 下跑，否則找不到 `functions/`），且發布的是當下工作目錄。Pages 不套用 `.assetsignore`；`build-pages.mjs` 只收公開檔案到 `dist/`，若改從根目錄部署則由 `functions/_middleware.js` 的 `isBlockedPath()` 擋掉 `worker/`、`hosting/`、`docs/`、`dist/`、`*.md`、`*.toml`、點開頭檔。
 
-```bash
-# Worker
-cd worker
-npm run deploy
+`hosting/wrangler.jsonc` 對應的 `worldgym-web` Worker 已刪除、不再使用，**不要用 `npx wrangler deploy` 部署到它**。
 
-# Pages：一定要在 repo 根目錄執行，不能在 hosting/ 底下——
-# wrangler 用「目前工作目錄」找 functions/，在 hosting/ 執行會漏掉整份 Pages Functions（台灣 IP 限制與伺服器端注入）
-worker/node_modules/.bin/wrangler pages deploy . --project-name worldgym --branch main
-```
-
-手動部署 Pages 發布的是**當下工作目錄**的檔案（含還沒 commit 的），部署前先 `git status` 確認乾淨。Pages 會把整個 repo 根目錄當成靜態資源發布，而且**不會**套用 `.assetsignore`，所以 `worker/`、`hosting/`、`docs/`、`*.md`、點開頭的檔案是靠 `functions/_middleware.js` 的 `isBlockedPath()` 一律回 404 擋掉的；新增不該公開的資料夾或檔案類型時，記得加進 `BLOCKED_TOP_DIRS`。
-
-`hosting/wrangler.jsonc` 是另一套 Workers Assets 設定（`name: "worldgym-web"`），對應的 Worker 已經刪除、不再使用，**不要用 `npx wrangler deploy` 部署到它**。
-
-Pages 的 D1 綁定（`DB`）設在 Dashboard 的 Production 環境，不在版控裡，改綁定要重新部署才生效。
+Pages 的 Production 綁定（D1 `DB` 與 Service Binding `API -> worldgym-api`）統一管理在根目錄 `wrangler.toml`（Cloudflare Dashboard 上會顯示為唯讀，增減綁定要改 `wrangler.toml` 後重新部署）。
 
 ### Secrets
 

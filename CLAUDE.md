@@ -39,10 +39,10 @@
 
 ## What this is
 
-World Gym 台灣課表查詢網站。純靜態前端 + Cloudflare Worker API + D1，沒有 build step、框架、bundler；`script.js`／`admin.js`／`style.css` 直接編輯後部署。
+World Gym 台灣課表查詢網站。純靜態前端 + Cloudflare Worker API + D1，無框架或 bundler；開發直接編輯原始檔，發佈前以 `worker/scripts/build-pages.mjs`（esbuild）壓縮輸出 `dist/`。
 
 - 靜態站（Cloudflare Pages）：https://worldgym.pages.dev
-- API（Worker）：https://worldgym-api.lions2100.workers.dev
+- API（Worker）：https://worldgym-api.lions2100.workers.dev（正式站前端經同源 `/api/*` Service Binding 直連）
 
 ## 功能一覽
 
@@ -66,49 +66,44 @@ World Gym 台灣課表查詢網站。純靜態前端 + Cloudflare Worker API + D
 ## Commands
 
 ```bash
-# 前端 (http://localhost:1069)
-cd hosting && npm install && npm run dev
-
-# API (worker/.dev.vars 需先手動建立，見 README「本機開發」)
-cd worker && npm install && npm run dev
+cd hosting && npm install && npm run dev   # 前端 http://localhost:1069
+cd worker && npm install && npm run dev    # API（需先建 worker/.dev.vars，見 README「本機開發」）
 ```
-PowerShell 5.1 不支援 `&&`，上面串起來的指令要分成兩行執行。兩個開發伺服器也註冊在 `.claude/launch.json`（`worldgym-hosting`、`worldgym-worker`），直接用 `node` 啟動（不經 bash／npm），不分作業系統通用，前提是 `hosting/`、`worker/` 都跑過 `npm install`。`hosting/dev.mjs` 把 wrangler 狀態存在 `os.tmpdir()` 底下：`hosting/wrangler.jsonc` 的 `assets.directory` 是 `..`（整個 repo），狀態放在 repo 內（預設 `.wrangler/state`）會被當成資源異動而無限重新載入。
-
-第一次設定：clone 後 `hosting/`、`worker/` 各跑一次 `npm install`；`worker/.dev.vars` 與 `.claude/settings.local.json` 只在本機、不進 git，`.dev.vars` 要手動建立（欄位見 README「本機開發」）。
+PowerShell 5.1 不支援 `&&`，請分成兩行。兩個開發伺服器也註冊在 `.claude/launch.json`（`worldgym-hosting`、`worldgym-worker`），前提是兩邊都跑過 `npm install`；`hosting/dev.mjs` 把 wrangler 狀態放 `os.tmpdir()` 避免觸發無限重載。`worker/.dev.vars` 與 `.claude/settings.local.json` 只留本機、不進 git。
 
 ```bash
 cd worker
-npx wrangler d1 execute worldgym-schedule --remote --command="SELECT ..."   # 查正式庫
-npx wrangler d1 execute worldgym-schedule --remote --file=migrations/xxx.sql --yes   # 套 migration，沒加 --yes 不會套用
-npm run tail   # Worker 即時 log
+npx wrangler d1 execute worldgym-schedule --remote --command="SELECT ..."               # 查正式庫
+npx wrangler d1 execute worldgym-schedule --remote --file=migrations/xxx.sql --yes      # 套 migration（沒 --yes 不套用）
+npm run tail                                                                             # Worker 即時 log
 ```
-wrangler OAuth 權杖過期時第一次 `d1 execute --remote` 會回 `code: 7403`：先跑 `npx wrangler whoami` 換發再重試。
+wrangler OAuth 過期回 `code: 7403` 時先跑 `npx wrangler whoami` 換發再重試。
 
-**檢查腳本**（只讀檔，有錯誤 exit code 為 1；除此之外這個 repo 沒有其他測試、lint、build）：
+**檢查與建置腳本**（檢查腳本只讀檔，有錯 exit 1）：
 ```bash
-cd worker && npm run check:branches -- --base=origin/main   # 新增／調整分店後一定要跑
-cd worker && npm run check:versions -- --base=origin/main   # 改了 CSS／JS／icon 之後、commit 前一定要跑
-cd worker && npm run test:voice                             # 改了 voice-search.js、別名表或分店 pill 之後跑（約 2 秒）
+cd worker && npm run check:branches -- --base=origin/main   # 改分店後必跑
+cd worker && npm run check:versions -- --base=origin/main   # 改 CSS／JS／icon 後必跑
+cd worker && npm run test:voice                             # 改語音比對／別名表／分店 pill 後跑
+cd worker && npm run build:pages                            # 發佈 Pages 前壓縮靜態檔至 dist/
 ```
 - `check:branches`：分店資料散在 `branches-seed.js`（唯一來源）、`script.js` 的 `BRANCH_SLUG_ORDER`、`index.html` 的分店 pill、備援用的靜態 `sitemap.xml`；**加 `--base` 才會驗證 seed 順序「只能往後附加」**（順序一變，舊的短代碼分享網址就指到別間分店）。本站只收「不用付費的團體課」，官網有但沒收的分店記在 `branches-excluded.js` 的 `EXCLUDED_BRANCHES`；同一個 slug 不能同時在 seed 與排除清單。收到 Teams「疑似新分店」通知的處理流程見 `docs/branches.md`。
 - `check:versions`：CSS／JS／icon 快取 30 天，全靠 `?v=` 版號換新（人工維護）；**加 `--base` 才會抓「檔案內容改了、版號沒加」**，這是最容易漏、一漏使用者最久一個月看到舊檔的錯誤。見 `docs/static-assets-and-csp.md`。
 - `test:voice`：案例在 `worker/scripts/voice-cases.mjs`，`npm run test:voice -- --say="句子"` 可直接看一句話的比對結果。見 `docs/voice-search.md`。
 
 ### Deploy
-**push 到 `main` ＝ 同時自動部署 Pages 與 Worker**（Cloudflare Git 整合），沒有「只 push、先不部署 Worker」這個選項；想先不上線就推別的分店。完整說明在 [`docs/deploy.md`](docs/deploy.md)，**部署相關改動前先讀**。地雷：
-- Worker 自動部署**不會**跑 D1 migration：改了 schema 要先 `d1 execute --remote --file=` 套 migration（或確保新舊程式碼都相容），再 push。
-- Pages 發布的是**已 push 的 commit**；手動部署（`wrangler pages deploy`，不經 Git）發布的是**當下工作目錄**，一定要在 repo **根目錄**執行、部署前先 `git status` 確認乾淨。**不要在 `hosting/` 下部署**（找不到 `functions/`，台灣 IP 限制與 SSR 都不會上線）。
-- `hosting/wrangler.jsonc` 對應的 `worldgym-web` Worker 已刪除，不要用 `npx wrangler deploy` 部署到它。
-- **Pages 會把整個 repo 根目錄當靜態資源發布，不套用 `.assetsignore`**：不屬於網站的檔案（`worker/`、`hosting/`、`docs/`、`*.md`、`.claude/` 等）靠 `functions/_middleware.js` 的 `isBlockedPath()` 回 404 擋掉；新增不該公開的資料夾或檔案類型要加進 `BLOCKED_TOP_DIRS`。
+Worker 走 push 到 `main` 自動部署（或手動 `cd worker && npm run deploy`）；**Pages 自動部署目前已關閉**，改在 repo 根目錄先建置壓縮版 `dist/` 再手動 `wrangler pages deploy dist --branch main`（會讀取根目錄 `wrangler.toml` 的 Production 綁定 `DB` 與 `API`）。完整說明見 [`docs/deploy.md`](docs/deploy.md)，地雷：
+- Worker 部署**不會**跑 D1 migration：改了 schema 要先 `d1 execute --remote --file=` 套 migration（或確保新舊程式相容）。
+- 手動 `wrangler pages deploy` 發布的是當下工作目錄，一定要在 repo **根目錄**執行（不要在 `hosting/` 下跑，否則找不到 `functions/`），部署前確認 `git status` 乾淨；`hosting/wrangler.jsonc` 對應的 `worldgym-web` Worker 已刪除，不要部署到它。
+- Pages 不套用 `.assetsignore`：非網站檔案（`worker/`、`hosting/`、`docs/`、`dist/`、`*.md`、`*.toml`、點開頭檔）靠 `functions/_middleware.js` 的 `isBlockedPath()` 回 404 擋掉。
 
 ## Architecture
 
-前端是 `index.html`／`script.js`／`style.css`（查詢頁、廣告橫幅、公開排行）加前後台共用的 `common.js`；後台是 `admin.html`／`admin.js`；`worker/` 是 API、爬蟲與 cron（D1 `worldgym-schedule`）；`functions/` 是 Pages Functions（台灣 IP 限制、伺服器端注入）；`hosting/` 只給本機開發。**完整檔案樹與五個 cron 的時間表見 [`docs/architecture.md`](docs/architecture.md)**，改檔案結構或排程前先讀。地雷：
-- **`WORKER_BASE`（API 網域）只在 `common.js` 宣告一份**，`script.js`／`admin.js` 不能再宣告同名頂層 const。
-- `ga-init.js`、`theme-init.js`、`css-async.js`、`load-guard.js` 是因 CSP 不允許 inline script 而獨立成檔；`ga-init.js` 必須同步載入，`theme-init.js` 必須在 `<head>` 同步載入（趕在第一次繪製前，才不會先閃白）。
-- `manifest.json` 的 `short_name` 與 `index.html` 的 `apple-mobile-web-app-title` **必須維持四個字「課表查詢」**（iPhone 主畫面圖示下面只放得下四個中文）。
+前端是 `index.html`／`script.js`／`style.css`／`fa-icons.css` 加共用的 `common.js`；後台是 `admin.html`／`admin.js`；`worker/` 是 API、爬蟲與 cron（D1 `worldgym-schedule`）；`functions/` 是 Pages Functions（台灣 IP 限制、同源 `/api/*` 代理與邊緣快取、SSR）；`hosting/` 只給本機開發。**完整檔案樹與五個 cron 見 [`docs/architecture.md`](docs/architecture.md)**。地雷：
+- **`WORKER_BASE` 只在 `common.js` 宣告一份**（正式站走同源 `/api`，本機與預覽站直連 `workers.dev`），`script.js`／`admin.js` 不能再宣告同名頂層 const。
+- `theme-init.js`、`css-async.js`、`load-guard.js` 是因 CSP 不允許 inline script 而獨立成檔：`theme-init.js` 須在 `<head>` 同步載入（套用深色主題與啟用預載樣式表），`css-async.js` 僅給 `admin.html` 用；GA4 初始化已併入 `script.js`。
+- `manifest.json` 的 `short_name` 與 `index.html` 的 `apple-mobile-web-app-title` **必須維持四個字「課表查詢」**。
 - `sitemap.xml`、`llms.txt` 靜態檔是動態版失敗時的備援，要留著。
-- **爬蟲每天自動跑兩次，失敗的分店達一半以上、整輪丟例外、或全部合計寫入 0 筆課程才發 Teams 通知**（入口 `scrape.js` 的 `runScheduledScrape`，後台手動重抓不發）；爬蟲失敗時 D1 保留舊資料、網站照常運作，所以沒有這則通知就沒人會發現課表在變舊。
+- **爬蟲每天跑兩次，失敗分店達一半以上、整輪丟例外、或合計寫入 0 筆才發 Teams 通知**（入口 `runScheduledScrape`，後台手動重抓不發）；失敗時 D1 保留舊資料。
 
 ### D1 資料表（完整定義見 worker/schema.sql）
 
@@ -126,10 +121,10 @@ cd worker && npm run test:voice                             # 改了 voice-searc
 - **推播提醒**（`docs/reminders.md`）：登記時間 30/60/90 的白名單在前端 `REMIND_MINUTES_OPTIONS`、`index.html` 的 `remindLead` radio、後端 `reminders.js` 三處要一致；**cron 發送只看 `remindAt`**，單次最多 800 筆（`MAX_DISPATCH_PER_RUN`，不要拿掉 `LIMIT`）；`dispatchDueReminders` 處理完每 20 筆就刪一次，**不要改回整輪送完才刪**（被平台砍掉時會重送）；前端取消與讀清單一定要檢查 `res.ok`。
 - **台灣 IP 限制與爬蟲例外**（`docs/access-control.md`）：Pages 與 Worker 都只放行台灣 IP（`cf.country` 沒值如本機一律放行），已知爬蟲 UA 例外。**`CRAWLER_UA_PATTERN` 只有一份（`worker/src/crawlers.js`）**；UA 只決定放不放行，**不可依 UA 回傳不同內容（cloaking）**；**`index.html` 的 `google-site-verification` meta 不能刪**（Search Console 擁有權），且 `Google-Site-Verification` UA 要留在 `CRAWLER_UA_PATTERN`。
 - **伺服器端注入（SSR）**（`docs/ssr.md`）：只處理單一分店＋`room=1` 的 `/`，其餘 `context.next()`；任何失敗（D1 逾時、查不到、超過 250 筆）退回原頁，不回錯誤頁；動態 sitemap／llms.txt 失敗退回根目錄靜態檔，**靜態檔要留著**。給爬蟲的分店網址一律用 slug（`branchPageUrl()`），短代碼只留給分享網址（**短代碼＝`branches-seed.js` 陣列位置，與 `BRANCH_SLUG_ORDER` 一致、只能往後附加**）。JSON-LD **刻意只用 WebSite＋WebPage**，不輸出地址、電話、評分、Event。**暫時的診斷檔 `/sitemap-static.xml`**：維護者確認 Search Console 的 `sitemap.xml` 顯示「成功」後，連同 `_middleware.js` 的 `PUBLIC_CRAWLER_PATHS` 那一項刪掉。
-- **`/queryClasses` 防濫用**（`docs/query-api.md`）：限流與登入鎖定一律用 `ipKey`（IPv6 取前 64 位），不要用完整 `ip`；新增篩選條件要算進 `D1_PARAM_SAFETY_LIMIT`；比對白名單用 `Object.hasOwn`；前端結果快取只存記憶體、TTL 不要延長；`init()` 蓋著載入遮罩時等的每一步都要有上限（`withTimeout`）；會回 JSON 錯誤內容的端點用 `fetchJson`。
+- **`/queryClasses` 防濫用**（`docs/query-api.md`）：每 IP 每分鐘限流優先走 Workers 原生 `[[ratelimits]]` binding（缺 binding 退回 KV），限流與登入鎖定一律用 `ipKey`（IPv6 取 /64）；新增篩選條件要算進 `D1_PARAM_SAFETY_LIMIT`；比對白名單用 `Object.hasOwn`；前端結果快取只存記憶體、TTL 不延長；`init()` 蓋著遮罩時每步都要有逾時上限；回 JSON 錯誤的端點用 `fetchJson`。
 - **後台與公開打點**（`docs/admin-and-stats.md`）：新增端點只要在 `ROUTES` 加一列（`limit`、後台端點加 `admin: true`、要 token 加 `queryToken: true`）；公開排行用 `cachedStats()` 快取 5 分鐘，別繞過；**公開打點端點要驗證內容**（分店名在 seed、老師與課程名在 `meta_filter_options`、`clientId` 是 UUID、`resultCount` 上限 1200、JSON body 上限 32KB）。
 - **後台登入**：密碼是 `MANUAL_SCRAPE_TOKEN`，換發 7 天 session token。**登入失敗鎖定是非原子的 KV 讀後寫（已知限制），所以 `MANUAL_SCRAPE_TOKEN` 必須維持長的隨機字串**；只有 `/verifyAdminToken` 明確回 401／403 才清掉存在 `localStorage` 的 session。
-- **靜態資源快取**（`docs/static-assets-and-csp.md`）：CSS／JS／icon 走 `_headers` 快取 30 天，**所有引用處都帶 `?v=`，內容改了就一定要把引用它的地方的版號加一**（`style.css` 四個 html 同一版號；`common.js` 兩頁都引用；`script.js` 動態載入的 vendor 與語音／煙火程式也要）；改完跑 `check:versions`。`sw.js`、HTML、`manifest.json` 不長快取。
+- **靜態資源快取**（`docs/static-assets-and-csp.md`）：CSS／JS／icon（含本地原版 FA 6.5.2 SVG `fa-icons.css`）走 `_headers` 快取 30 天，**所有引用處都帶 `?v=`，內容改了就一定要加一**（`style.css` 四頁同版號、`fa-icons.css` 三頁同版號、`common.js` 兩頁同版號；動態載入腳本亦同）；改完跑 `check:versions`。`sw.js`、HTML、`manifest.json` 不長快取。
 - **安全標頭與 CSP**（同上）：`script-src` 不含 `'unsafe-inline'`，頁面不能寫 inline `<script>` 或 `onclick=`（靜默失效），需要時放外部檔；**新增任何外部來源（CDN、字型、分析、API 網域）都要同步改 CSP**；`Permissions-Policy` 的 `microphone=(self)` 只給首頁，`/admin`、`/admin.html`、`/403`、`/404` 要用 `! Permissions-Policy` 拔掉繼承值（Pages 的 `_headers` 是所有符合的規則一起套用，不是精確路徑蓋掉籠統路徑）。
 
 ### 縮課日標記
@@ -144,7 +139,7 @@ cd worker && npm run test:voice                             # 改了 voice-searc
 - **對話框取消一律是右上角 ×，底部不放取消鈕**（專案決定）。**Modal 一律是原生 `<dialog class="modal-overlay">`**：開用 `openModal(dialog)`、關用 `dialog.close()`（`common.js`），**不要用 `hidden` class**。`showModal()` 會讓 dialog 以外的一切 inert 並蓋在上面，所以 modal 外面的元素點不到（後台登入框的返回鈕因此放在 dialog 裡）。關閉時要清暫存狀態的 modal 用 `onModalCancel` 接 Esc／返回手勢；後台登入框是關卡，攔下 `cancel` 並在關閉後再開回來。
 - **舊瀏覽器備援集中在 `common.js` 最前面的相容區塊**（`toSorted`、`Promise.withResolvers`、`<dialog>`）：新用的 API 若還不是 Baseline widely available，備援加在那裡，不要散在各處。
 - **課程／老師展開區塊（`.collapsible`）有兩條路**：支援 `calc-size()`（Chrome／Edge 129+）由 CSS 直接做高度動畫；其他瀏覽器走 inline `max-height` 快照（`setSectionExpanded`）。`style.css` 的 `@supports` 條件與 `script.js` 的 `COLLAPSIBLE_USES_CSS_SIZE` 必須是同一個式子；`#courseWrap` 的 id 優先權比 `.collapsible.expanded` 高，兩條路都要另外寫 `#courseWrap.expanded`。
-- **語音搜尋**（`docs/voice-search.md`，改前先讀；對所有人開放、沒有開關）：篩選頁**完全沒勾選任何篩選**時查詢鈕變麥克風，比對出條件後**沒有確認畫面**，直接勾選並送出。**`#filterForm` 的文字輸入按 Enter 會觸發表單送出（沒勾篩選時等於按下麥克風）**，所以搜尋老師框在 `micEligible()` 時攔下 Enter；表單新增任何文字輸入都要照辦。**SpeechRecognition 有三條硬規定**（點擊到 `start()` 之間不能有 `await`、拿到結果的 session 不要手動 `abort()`／`stop()`、收尾先 `detachRecognitionHandlers()`）與**每個等待都要有上限**，細節在 docs。`starting` 起就鎖住會改篩選的控制項（新增這類控制項要加進 `setVoiceRecordingLock`）。iOS／iPadOS 改錄音上傳 `POST /transcribeVoice`（音檔不寫 D1／KV、不進 log，限制不要放寬）；`index.html` 的 `#privacyTooltip` 有「語音會離開使用者裝置」的揭露，**改變音檔處理方式要同步改這句**。
+- **語音搜尋**（`docs/voice-search.md`，改前先讀；對所有人開放、沒有開關）：篩選頁**完全沒勾選任何篩選**時查詢鈕變麥克風，比對出條件後**沒有確認畫面**，直接勾選並送出。**`#filterForm` 的文字輸入按 Enter 會觸發表單送出（沒勾篩選時等於按下麥克風）**，所以搜尋老師框在 `micEligible()` 時攔下 Enter；表單新增任何文字輸入都要照辦。**SpeechRecognition 有三條硬規定**（點擊到 `start()` 之間不能有 `await`、拿到結果的 session 不要手動 `abort()`／`stop()`、收尾先 `detachRecognitionHandlers()`）與**每個等待都要有上限**，細節在 docs。`starting` 起就鎖住會改篩選的控制項（新增這類控制項要加進 `setVoiceRecordingLock`）。iOS／iPadOS 改錄音上傳 `POST /transcribeVoice`（音檔不寫 D1／KV、不進 log，限制不要放寬）；`index.html` 的 `#privacyModal` 有「語音會離開使用者裝置」的揭露，**改變音檔處理方式要同步改這句**。
 - **限時彩蛋**（`docs/easter-eggs.md`，**改彩蛋或過期後要刪之前先讀**）：聖誕節（12/21～12/26）、跨年煙火（12/31 00:00～1/1 02:00）。日期用台灣時間判斷、過期自動不再出現，網址加參數（`?xmas=1`、`?snow=1`、`?newyear=1`）可在期間外預覽。煙火載入有上限 `NEWYEAR_LOAD_TIMEOUT_MS`，不能拖住載入遮罩。**過期後整段刪，唯一要留的是最愛晶片的彩虹底色與紅綠斜紋樣式。**
 
 網站沒有帳號系統：「幾個人」的統計靠前端 `localStorage` 的匿名 `wg_client_id`，後端 `COUNT(DISTINCT clientId)` 估算，不對應真實身分。

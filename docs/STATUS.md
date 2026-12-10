@@ -4,11 +4,11 @@
 
 ## 現在的狀態
 
-- 前端 modal 全部改成原生 `<dialog>`、課程／老師展開區塊加了 `calc-size()` 路徑、舊瀏覽器備援集中在 `common.js`：本機（Chrome）驗證過，實機與舊瀏覽器沒驗證（見下）。
-
-- 篩選頁介面調整（分店區全選與徽章、老師放大鏡搜尋、hover 與強調色變數、對話框只留右上角 ×、自製下拉的 ARIA 與鍵盤；細節 `docs/filter-page-ui.md`）：本機 Chrome 驗證過，尚未上線，iPhone 實機沒驗證。
-
-- 全專案安全檢查已跑完，修補（API 回應 `nosniff`、前端輸出跳脫、提醒 cron 單次上限、依賴更新）尚未上線驗證。
+- **正式站（`worldgym.pages.dev` 與 `worldgym-api`）皆已上線最新版**：
+  - 根目錄 `wrangler.toml` 已納入 Pages Production 綁定（D1 `DB`＋Service Binding `API -> worldgym-api`），同源 `/api/*` 代理與 `caches.default` 邊緣快取已實測命中（`X-API-Cache: HIT`）。
+  - Worker 每 IP 每分鐘限流已改用 Cloudflare 原生 `[[ratelimits]]` binding（`RL_5`～`RL_60`），已於正式站驗證延遲大幅下降。
+  - 前端已上線 esbuild 壓縮版 `dist/`、本地原版 Font Awesome 6.5.2 SVG 圖示表（`fa-icons.css`，已移除 `cdnjs.cloudflare.com`）、`/filterOptions` 與 `/ads` 本機 SWR 快取、老師按需搜尋與分幀展開、`<script defer>` 與 `<main>` 語意標籤。
+  - **Pages Git 自動部署目前已關閉**：發佈 Pages 需在 `worker/` 跑 `npm run build:pages` 後於 repo 根目錄執行 `wrangler pages deploy dist --branch main`（見 `docs/deploy.md`）。
 
 ## 等外部結果
 
@@ -20,14 +20,11 @@
 
 ## 還沒驗證的項目
 
-- iPhone 實機：原生 `<dialog>` 的 modal（下載圖片預覽與長按儲存、定位與通知權限視窗、最愛編輯）、`<meta name="color-scheme">` 在 PWA 的表現。
-- iPhone 實機：搜尋框與留言框 16px 後點進去不放大頁面、老師放大鏡點了鍵盤有跳出、已選數量徽章位置、自製下拉的螢幕閱讀器唸法（VoiceOver）。
-- Chrome 上 `.collapsible` 的 `calc-size()` 展開動畫的實際流暢度（本機測試時分頁在背景，動畫沒有跑，只驗證了起訖高度）。
-- Safari 15.4 以前與 Chrome 110 以前的備援（`common.js` 相容區塊），只用模擬測過。
-- 舊 iPhone／舊 Android 上的 `load-guard.js`。
-- 真的 iPhone PWA 上點通知（`sw.js` 的 `navigate()` 行為）。
-- iOS 對 `https:` 網址 `VAPID_SUBJECT` 的推播：若有人回報 iOS 收不到提醒，先看這裡。
-- 爬蟲失敗通知（`runScheduledScrape`）還沒對真的 Teams 發過。
-- 提醒 cron 單次上限（`MAX_DISPATCH_PER_RUN`，`docs/reminders.md`）只做過語法與打包檢查，還沒對真的資料庫與推播跑過。
+- iPhone 實機：原生 `<dialog>` modal（下載圖片預覽與長按儲存、定位與通知權限、最愛編輯）、`<meta name="color-scheme">` 在 PWA 的表現、本地 `fa-icons.css`（特別是 Safari 15.x 與深色模式／最愛晶片對齊與 `drop-shadow`）、`html2canvas` 實機截圖。
+- iPhone 實機：搜尋框與留言框 16px 不放大頁面、老師放大鏡點了跳出鍵盤、老師分幀展開在非 `calc-size()`（Safari／Firefox）的手感、已選數量徽章位置、自製下拉的 VoiceOver 唸法。
+- Safari 15.4 以前與 Chrome 110 以前的備援（`common.js` 相容區塊），只用模擬測過；舊 iPhone／舊 Android 上的 `load-guard.js`。
+- 真的 iPhone PWA 上點通知（`sw.js` 的 `navigate()` 行為）；iOS 對 `https:` 網址 `VAPID_SUBJECT` 的推播。
+- Worker `[[ratelimits]]` 在正式環境實際打到 429 的行為（尚未實測觸發上限）。
+- 爬蟲失敗通知（`runScheduledScrape`）還沒對真的 Teams 發過；提醒 cron 單次上限（`MAX_DISPATCH_PER_RUN`）尚未對正式庫與真實推播跑過。
 - 後台存取紀錄表（`admin.js` 數字欄位改 `Number()`）沒有登入後實測。
 - `hosting/dev.mjs` 與 `.claude/launch.json` 在 macOS／Linux 上沒測過；從 repo 根目錄啟動 worker 時是否讀得到 `worker/.dev.vars` 也沒驗證過。

@@ -30,7 +30,7 @@
 ## 後端與資料
 
 - **被限流的請求也寫 D1 存取紀錄**：報表要看被擋下的次數。
-- **限流用 KV，不改成 isolate 記憶體**：本站是 Workers Paid，KV 寫入量遠低於含量；記憶體版各 isolate 各算各的，限流會失效。除非流量暴增或改用免費版，不要重提。
+- **全站每日額度與登入失敗鎖定用 KV，每 IP 每分鐘限流改用 Workers 原生 `[[ratelimits]]` binding，皆不改成 isolate 記憶體**：記憶體版各 isolate 各算各的，限流會失效；原生 `[[ratelimits]]` 在邊緣本機評估並背景同步，既維持跨 isolate 效力又避開 KV 分鐘 bucket 的跨區冷讀取延遲。
 - 後台登入鎖定是非原子的 KV 讀後寫，防線是 `MANUAL_SCRAPE_TOKEN` 夠長（見 CLAUDE.md「後台登入」）。
 - 官網回「有效但沒有課」（`status:true`、一排空物件 `{}`）與 Express 店真的沒課長得一模一樣，無法區分，所以仍會清空那間分店；官網出錯的訊號（`status:false`）已經處理。
 - `cleanupStaleBranches` 一次要清超過約 99 間孤兒分店時會撞 100 個綁定參數上限：要一次從 seed 移除近百間分店才會碰到。

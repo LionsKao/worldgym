@@ -24,3 +24,4 @@ Thumbs.db
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
 CLAUDE.local.md
+unused/
