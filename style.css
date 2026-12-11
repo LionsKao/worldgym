@@ -48,6 +48,7 @@ body{
 .hero h1{
   font-family:var(--font-ui); font-weight:900; font-size:34px; margin:0; letter-spacing:0.5px;
 }
+.hero h1:focus{ outline:none; } /* 只是返回後給螢幕閱讀器的落點（script.js showFilterView），不是可操作的控制項 */
 .hero h1 .c1{ color:var(--coral); }
 .hero h1 .c2{ color:var(--navy-ink); }
 /* 聖誕彩蛋（script.js 的 XMAS_END_DATE，到 2026-12-27 零點）：標題改紅綠相間的 45° 斜紋（每條寬 14px，看得出寬度、只有兩個顏色），做法同上；html.xmas 由 script.js 載入時加上。 */
@@ -637,6 +638,7 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 }
 @media (hover:hover){ .teacher-link:hover{ color:#a3741a; } }
 .teacher-link.busy{ opacity:.5; pointer-events:none; }
+.teacher-link:focus-visible, .bell-icon:focus-visible{ outline:2px solid var(--navy-ink); outline-offset:2px; border-radius:6px; } /* 只有鍵盤切換焦點才會出現，滑鼠與觸控點擊不會有框 */
 .branch-map-link{
   color:var(--blue); text-decoration:none; cursor:pointer;
 }

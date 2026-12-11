@@ -71,7 +71,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
 <script src="theme-init.js?v=3"></script>
 <link rel="stylesheet" href="fa-icons.css?v=1">
-<link rel="stylesheet" href="style.css?v=162">
+<link rel="stylesheet" href="style.css?v=163">
 <style>#loadingOverlay{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--paper,#fff);z-index:9999;}</style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8513ca23d1fc42f2af05b18ff29c709d"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
@@ -81,13 +81,14 @@
 
 <div id="loadingOverlay">
   <div class="loading-box">
-    <div class="blocks"><span></span><span></span><span></span><span></span></div>
+    <div class="blocks" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <span class="visually-hidden" role="status">載入中…</span>
   </div>
 </div>
 
 <main class="page">
   <div class="hero">
-    <h1><span class="visually-hidden">World Gym（WG）</span><span class="c1">課表</span><span class="c2">查詢</span></h1>
+    <h1 id="pageTitle" tabindex="-1"><span class="visually-hidden">World Gym（WG）</span><span class="c1">課表</span><span class="c2">查詢</span></h1>
   </div>
   <div class="stripe-bar">
     <span class="s1"></span><span class="s2"></span><span class="s3"></span><span class="s4"></span><span class="s5"></span>
@@ -340,6 +341,7 @@
     </form>
 
     <div id="resultView" class="hidden">
+      <h2 class="visually-hidden" id="resultHeading" tabindex="-1"></h2>
       <div class="active-filters" id="activeFiltersBox"></div>
       <div id="resultArea"></div>
     </div>
@@ -662,6 +664,6 @@
 
 <script src="load-guard.js?v=1" defer></script>
 <script src="common.js?v=18" defer></script>
-<script src="script.js?v=275" defer></script>
+<script src="script.js?v=278" defer></script>
 </body>
 </html>

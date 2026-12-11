@@ -354,10 +354,15 @@ function buildReminderClickUrl(bell){
   const params = new URLSearchParams({ branch: branchCode, room: roomCode });
   return `${location.origin}/?${params.toString()}`;
 }
+// 鈴鐺是 <i> 圖示，沒有文字，名稱靠 aria-label；已登記時按下去是取消，所以名稱跟著狀態換。
+function setBellLabel(bell, armed){
+  bell.setAttribute("aria-label", armed ? "取消上課提醒" : "設定上課提醒");
+}
 // 查詢結果區的鈴鐺跟「通知」清單共用同一份 registeredReminders，其中一邊變動後呼叫這個同步畫面狀態。
 function syncResultBellsToRegistered(){
   document.querySelectorAll("#resultArea .bell-icon").forEach((bell) => {
     const existing = findRegisteredReminderForBell(bell);
+    setBellLabel(bell, !!existing);
     if (existing){
       bell.classList.add("armed");
       bell.classList.remove("fa-bell");
@@ -372,7 +377,7 @@ function syncResultBellsToRegistered(){
     setResultRowNotifyLine(bell, existing);
   });
 }
-// 查詢結果列底下顯示「會在 mm/dd 週幾 hh:mm 通知你（課前 N 分鐘）」，跟通知清單頁那行文字共用同一個 reminderNotifyText。
+// 查詢結果列底下顯示「會在 mm/dd 週幾 hh:mm 通知你（課前 N 分鐘）」，跟通知清單頁那行文字共用同一個 fillReminderNotifyText。
 // reminder 是 registeredReminders 裡的紀錄，沒登記就傳 undefined（把那一行拿掉）。
 function setResultRowNotifyLine(bell, reminder){
   const content = bell.closest(".result-row")?.querySelector(".result-row-content");
@@ -384,23 +389,38 @@ function setResultRowNotifyLine(bell, reminder){
       notifyLine.className = "reminder-notify-time";
       content.appendChild(notifyLine);
     }
-    notifyLine.textContent = reminderNotifyText(reminder);
+    fillReminderNotifyText(notifyLine, reminder);
   } else if (notifyLine){
     notifyLine.remove();
   }
 }
 
-// remindAt 是 "YYYY-MM-DDTHH:mm:ss+08:00" 格式的字串，直接切字串取值，避免瀏覽器時區再轉一次。
-function formatReminderTime(iso){
-  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-  if (!m) return iso;
-  const [, year, month, date, hour, minute] = m;
-  const weekday = WEEKDAY_LABEL[weekdayOfIso(`${year}-${month}-${date}`)];
-  return `${month}/${date} 週${weekday} ${hour}${minute}`;
+// 畫面上的時間維持「0830」；螢幕閱讀器會把它當一個數字念（「八百三十」），所以視覺那份藏起來（aria-hidden），
+// 另放一份看不見的「8點30分」。下載圖片會排除 .visually-hidden，不受影響。
+function appendTimeWithSpoken(parent, hhmm){
+  const visual = document.createElement("span");
+  visual.setAttribute("aria-hidden", "true");
+  visual.textContent = hhmm;
+  const spoken = document.createElement("span");
+  spoken.className = "visually-hidden";
+  spoken.textContent = spokenTime(hhmm);
+  parent.append(visual, spoken);
 }
 
-function reminderNotifyText(reminder){
-  return `會在 ${formatReminderTime(reminder.remindAt)} 通知你（課前 ${reminder.remindMinutes || DEFAULT_REMIND_MINUTES} 分鐘）`;
+// 「會在 mm/dd 週幾 hhmm 通知你（課前 N 分鐘）」：結果列底下與通知清單共用。
+// remindAt 是 "YYYY-MM-DDTHH:mm:ss+08:00" 格式的字串，直接切字串取值，避免瀏覽器時區再轉一次。
+function fillReminderNotifyText(el, reminder){
+  const lead = reminder.remindMinutes || DEFAULT_REMIND_MINUTES;
+  const m = reminder.remindAt.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m){
+    el.textContent = `會在 ${reminder.remindAt} 通知你（課前 ${lead} 分鐘）`;
+    return;
+  }
+  const [, year, month, date, hour, minute] = m;
+  const weekday = WEEKDAY_LABEL[weekdayOfIso(`${year}-${month}-${date}`)];
+  el.replaceChildren(document.createTextNode(`會在 ${month}/${date} 週${weekday} `));
+  appendTimeWithSpoken(el, `${hour}${minute}`);
+  el.append(document.createTextNode(` 通知你（課前 ${lead} 分鐘）`));
 }
 
 // 課前提醒可選的分鐘數，要跟 worker/src/reminders.js 的 REMIND_MINUTES_OPTIONS（後端白名單）、
@@ -527,7 +547,9 @@ async function renderReminderList(){
     const text = document.createElement("div");
     text.className = "reminder-text";
     const mainLine = document.createElement("div");
-    mainLine.appendChild(document.createTextNode(`${r.branchName} 週${WEEKDAY_LABEL[r.dayOfWeek]} ${r.startTime.replace(":", "")} ${r.className} `));
+    mainLine.appendChild(document.createTextNode(`${r.branchName} 週${WEEKDAY_LABEL[r.dayOfWeek]} `));
+    appendTimeWithSpoken(mainLine, r.startTime.replace(":", ""));
+    mainLine.appendChild(document.createTextNode(` ${r.className} `));
     const teacherSpan = document.createElement("span");
     teacherSpan.className = "reminder-teacher";
     teacherSpan.textContent = r.teacherName;
@@ -536,7 +558,7 @@ async function renderReminderList(){
     if (r.remindAt){
       const notifyLine = document.createElement("div");
       notifyLine.className = "reminder-notify-time";
-      notifyLine.textContent = reminderNotifyText(r);
+      fillReminderNotifyText(notifyLine, r);
       text.appendChild(notifyLine);
     }
     row.appendChild(text);
@@ -2995,18 +3017,33 @@ const REDUCED_SCHEDULE_DATES = new Set([
 function isReducedScheduleClass(c){
   return REDUCED_SCHEDULE_DATES.has(c.date);
 }
+// "0910"（或 "09:10"）→ "9點10分"、"1300" → "13點整"：給螢幕閱讀器念的時間（見 renderScheduleResults）。
+function spokenTime(startTime){
+  const digits = startTime.replace(":", "");
+  const h = Number(digits.slice(0, -2));
+  const m = Number(digits.slice(-2));
+  return `${h}點${m === 0 ? "整" : m + "分"}`;
+}
 function renderScheduleResults(rows, onlyTeacher){
   const area = document.getElementById("resultArea");
   lastResultRows = rows;
+  // 結果標題是給螢幕閱讀器的（visually-hidden）：宣告筆數，查詢成功後焦點會移到這裡（focusResultHeading）。
+  document.getElementById("resultHeading").textContent = rows.length ? `查詢結果，共 ${rows.length} 筆` : "沒有符合條件的課程";
   if (rows.length === 0){
+    area.removeAttribute("role"); // 空狀態的提示不是清單項目，不能掛在 role=list 底下
+    area.removeAttribute("aria-label");
     area.innerHTML = '<div class="empty-hint">沒有符合條件的課程，換個篩選條件試試看。</div>';
     return;
   }
+  // 每一列是一句完整的話（分店 星期 時間 課名 老師），不是欄位分明的表格，所以用清單語意（朗讀時會報「第幾項，共幾項」）。
+  area.setAttribute("role", "list");
+  area.setAttribute("aria-label", "課表");
   const fragment = document.createDocumentFragment();
   const pwaInstalled = isPWAInstalled();
   rows.forEach(row => {
     const { c } = row;
     const line = document.createElement("div");
+    line.setAttribute("role", "listitem");
     line.className = "result-row" + (row.flagged ? " flagged" : ""); // flagged（代課）目前沒有專屬樣式，只是留作辨識用的 class
     const content = document.createElement("span");
     content.className = "result-row-content";
@@ -3026,12 +3063,17 @@ function renderScheduleResults(rows, onlyTeacher){
     } else {
       content.appendChild(document.createTextNode(weekdayText));
     }
-    content.appendChild(document.createTextNode(` ${c.startTime.replace(":", "")} ${c.className} `));
+    content.appendChild(document.createTextNode(" "));
+    appendTimeWithSpoken(content, c.startTime.replace(":", ""));
+    content.appendChild(document.createTextNode(` ${c.className} `));
     if (c.teacherName === onlyTeacher){
       content.appendChild(document.createTextNode(c.teacherName));
     } else {
       const teacherLink = document.createElement("span");
       teacherLink.className = "teacher-link";
+      teacherLink.setAttribute("role", "button");
+      teacherLink.tabIndex = 0;
+      teacherLink.setAttribute("aria-label", `查詢 ${c.teacherName} 的課表`);
       teacherLink.textContent = c.teacherName;
       teacherLink.dataset.teacher = c.teacherName;
       content.appendChild(teacherLink);
@@ -3045,6 +3087,9 @@ function renderScheduleResults(rows, onlyTeacher){
         className: c.className, teacherName: c.teacherName, classDate, rowDate: c.date,
       });
       bell.className = "fa-solid bell-icon" + (existing ? " fa-bell-slash armed" : " fa-bell");
+      bell.setAttribute("role", "button");
+      bell.tabIndex = 0;
+      setBellLabel(bell, !!existing);
       bell.dataset.exportExclude = ""; // 下載圖片時排除（見 downloadImageBtn 的 ignoreElements）
       bell.dataset.branchSlug = c.branchSlug;
       bell.dataset.branchName = c.branchName;
@@ -3063,6 +3108,14 @@ function renderScheduleResults(rows, onlyTeacher){
   });
   area.replaceChildren(fragment);
 }
+// 老師名字與鈴鐺是 role=button 的 span／i：原生 <button> 會自己處理 Enter／Space，它們要自己補，直接轉成 click 走同一份處理。
+document.getElementById("resultArea").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const target = e.target.closest?.(".teacher-link, .bell-icon");
+  if (!target || target !== e.target) return;
+  e.preventDefault(); // Space 預設會捲動頁面
+  target.click();
+});
 document.getElementById("resultArea").addEventListener("click", async (e) => {
   const bell = e.target.closest(".bell-icon");
   if (bell){
@@ -3101,6 +3154,13 @@ function showResultView(){
   updateFavoriteHeart();
   setHidden(["backBtnWrap"], false);
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+// 結果畫面出現後把焦點移到（看不見的）結果標題：螢幕閱讀器會讀出「查詢結果，共 N 筆」，鍵盤焦點也不會留在
+// 剛被隱藏的篩選表單或被重繪掉的老師連結上。preventScroll：捲動由 showResultView 的 scrollTo 負責。
+// 自動查詢（分享網址、分店頁）發生在載入遮罩還蓋著時，這時不搶焦點，等使用者自己操作。
+function focusResultHeading(){
+  if (document.getElementById("loadingOverlay")) return;
+  document.getElementById("resultHeading").focus({ preventScroll: true });
 }
 // 把這些 id 的元素一次顯示（hidden=false）或隱藏（hidden=true），各個畫面（篩選、結果、通知）切換時用。
 function setHidden(ids, hidden){
@@ -3143,6 +3203,8 @@ function showFilterView(){
   setHidden(["favoriteSheet", "mainFormSheet"], false);
   fadeInView(document.getElementById("filterForm"));
   history.replaceState(null, "", location.pathname);
+  // 返回鍵（和通知頁的返回鍵）剛被隱藏，焦點會掉回頁面最上面但沒人知道在哪：移到頁首標題，朗讀會從頭開始，Tab 一下就進篩選區。
+  document.getElementById("pageTitle").focus({ preventScroll: true });
 }
 document.getElementById("notifyBtn").addEventListener("click", showMailView);
 document.getElementById("mailBackBtn").addEventListener("click", showFilterView);
@@ -3220,6 +3282,7 @@ async function runSearchAndShowResults(state){
       renderActiveFilters(state);
       appendStaleNoticeTag(document.getElementById("activeFiltersBox"), oldestScrapedAt);
       renderScheduleResults(rows, state.teacher.length === 1 ? state.teacher[0] : null);
+      focusResultHeading();
       document.getElementById("ssr-schedule")?.remove(); // 前端已成功渲染可見課表，清掉保底保留的 SSR 區塊避免重複
       return true;
     }
