@@ -638,7 +638,7 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 }
 @media (hover:hover){ .teacher-link:hover{ color:#a3741a; } }
 .teacher-link.busy{ opacity:.5; pointer-events:none; }
-.teacher-link:focus-visible, .bell-icon:focus-visible{ outline:2px solid var(--navy-ink); outline-offset:2px; border-radius:6px; } /* 只有鍵盤切換焦點才會出現，滑鼠與觸控點擊不會有框 */
+.teacher-link:focus-visible, .bell-icon:focus-visible, .reminder-cancel-bell:focus-visible{ outline:2px solid var(--navy-ink); outline-offset:2px; border-radius:6px; } /* 只有鍵盤切換焦點才會出現，滑鼠與觸控點擊不會有框 */
 .branch-map-link{
   color:var(--blue); text-decoration:none; cursor:pointer;
 }

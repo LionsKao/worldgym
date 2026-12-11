@@ -564,6 +564,9 @@ async function renderReminderList(){
     row.appendChild(text);
     const bell = document.createElement("i");
     bell.className = "fa-solid fa-bell-slash reminder-cancel-bell";
+    bell.setAttribute("role", "button");
+    bell.tabIndex = 0;
+    bell.setAttribute("aria-label", "取消通知");
     row.appendChild(bell);
     fragment.appendChild(row);
   });
@@ -584,13 +587,19 @@ document.getElementById("reminderGrid").addEventListener("click", async (e) => {
     trackEvent("cancel_reminder", { class_name: cancelledReminder?.className, teacher_name: cancelledReminder?.teacherName, source: "reminder_list" });
     const overlay = document.createElement("div");
     overlay.className = "reminder-cancel-overlay";
-    overlay.textContent = "通知已取消";
+    overlay.setAttribute("role", "status"); // 先掛上空的 live region 再填字，螢幕閱讀器才會念出「通知已取消」
     row.appendChild(overlay);
+    overlay.textContent = "通知已取消";
     void overlay.offsetHeight;
     overlay.classList.add("visible");
     setTimeout(() => {
       row.classList.add("fading-out");
       setTimeout(() => {
+        // 鍵盤焦點還在這一列時，列被移除焦點會掉回頁首：先移到下一列（沒有就上一列、再沒有就返回鍵）的取消鈕。
+        if (row.contains(document.activeElement)){
+          const next = row.nextElementSibling || row.previousElementSibling;
+          (next?.querySelector(".reminder-cancel-bell") || document.getElementById("mailBackBtn"))?.focus({ preventScroll: true });
+        }
         row.remove();
         if (document.getElementById("reminderGrid").children.length === 0){
           document.getElementById("reminderGrid").innerHTML = REMINDER_EMPTY_HTML;
@@ -3109,13 +3118,17 @@ function renderScheduleResults(rows, onlyTeacher){
   area.replaceChildren(fragment);
 }
 // 老師名字與鈴鐺是 role=button 的 span／i：原生 <button> 會自己處理 Enter／Space，它們要自己補，直接轉成 click 走同一份處理。
-document.getElementById("resultArea").addEventListener("keydown", (e) => {
-  if (e.key !== "Enter" && e.key !== " ") return;
-  const target = e.target.closest?.(".teacher-link, .bell-icon");
-  if (!target || target !== e.target) return;
-  e.preventDefault(); // Space 預設會捲動頁面
-  target.click();
-});
+function bindKeyboardClick(container, selector){
+  container.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const target = e.target.closest?.(selector);
+    if (!target || target !== e.target) return;
+    e.preventDefault(); // Space 預設會捲動頁面
+    target.click();
+  });
+}
+bindKeyboardClick(document.getElementById("resultArea"), ".teacher-link, .bell-icon");
+bindKeyboardClick(document.getElementById("reminderGrid"), ".reminder-cancel-bell");
 document.getElementById("resultArea").addEventListener("click", async (e) => {
   const bell = e.target.closest(".bell-icon");
   if (bell){
