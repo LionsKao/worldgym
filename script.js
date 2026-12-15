@@ -402,7 +402,7 @@ function appendTimeWithSpoken(parent, hhmm){
   visual.setAttribute("aria-hidden", "true");
   visual.textContent = hhmm;
   const spoken = document.createElement("span");
-  spoken.className = "visually-hidden";
+  spoken.className = "visually-hidden spoken-time";
   spoken.textContent = spokenTime(hhmm);
   parent.append(visual, spoken);
 }

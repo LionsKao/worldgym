@@ -741,6 +741,8 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
   position:absolute; width:1px; height:1px; padding:0; margin:-1px;
   overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
 }
+/* 給螢幕閱讀器念的時間（「8點30分」）：滑鼠選取複製時不要跟著進剪貼簿，不然貼出來會變「08308點30分」。 */
+.spoken-time{ -webkit-user-select:none; user-select:none; }
 
 .site-about{
   margin-top:24px; padding:14px 16px; text-align:center;
