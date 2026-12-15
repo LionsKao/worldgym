@@ -30,7 +30,7 @@
 ```
 .
 ├── index.html / script.js / style.css   # 前台：課表查詢頁、首頁廣告橫幅、首頁公開排行報表（GA4 初始化已併入 script.js）
-├── fa-icons.css                         # 本地精簡版 Font Awesome 6.5.2 Free Solid 圖示（75 顆原版 SVG，免外部 CDN）
+├── fa-icons.css                         # 本地精簡版 Font Awesome 6.5.2 Free Solid 圖示（原版 SVG，免外部 CDN）
 ├── common.js                            # 前後台共用：API 路徑 WORKER_BASE（正式站走同源 /api）、補零、HTML 跳脫、fetchJson、舊瀏覽器備援、openModal、自製下拉、日期計算、折線圖工廠、下拉重新整理
 ├── theme-init.js                        # 淺色／深色主題初始化、同步 <meta name="color-scheme"> 並啟用預載樣式表（<head> 同步載入，因 CSP 獨立成檔）
 ├── css-async.js                         # admin.html 非阻塞載入 Google Fonts（同樣為了 CSP）
@@ -240,7 +240,7 @@ CSS、JS、icon（`style.css`、`fa-icons.css`、`script.js`、`common.js`、`ad
 
 版號是人工維護的，改完 CSS／JS／icon 請跑檢查（只讀檔）：`cd worker && npm run check:versions -- --base=origin/main`，會抓「引用沒帶版號、同一個檔案各處版號不一致、檔案內容改了版號沒加」。
 
-圖示改為本地精簡版 `fa-icons.css`（收錄全站實際用到的 75 顆 Font Awesome 6.5.2 Free Solid 原版 SVG，以 CSS `mask-image` 繪製，零外部 CDN 請求與零 FOIT）；未來若需新增未收錄的 `fa-*` 圖示，補進 `fa-icons.css` 並加版號即可。
+圖示改為本地精簡版 `fa-icons.css`（只收錄全站實際用到的 Font Awesome 6.5.2 Free Solid 原版 SVG，以 CSS `mask-image` 繪製，零外部 CDN 請求與零 FOIT）；未來若需新增未收錄的 `fa-*` 圖示，補進 `fa-icons.css` 並加版號即可。
 
 ## 🛠️ 本機開發
 

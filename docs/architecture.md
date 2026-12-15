@@ -4,7 +4,7 @@
 
 ```
 index.html / script.js / style.css   前端：課表查詢頁 + 首頁廣告橫幅 + 首頁公開排行（GA4 初始化已併入 script.js）
-fa-icons.css                         本地精簡版 Font Awesome 6.5.2 Free Solid 圖示（75 顆原版 SVG，CSS ::before mask 繪製）
+fa-icons.css                         本地精簡版 Font Awesome 6.5.2 Free Solid 圖示（原版 SVG，CSS ::before mask 繪製）
 common.js                            前台與後台共用工具：WORKER_BASE（正式站走同源 /api、本機走 workers.dev，只在這裡宣告一份）、
                                      fetchJson、舊瀏覽器備援、openModal、自製下拉、todayIso／日期計算、createLineChart、下拉重新整理等
 theme-init.js / css-async.js / load-guard.js

@@ -7,7 +7,7 @@
 **CSS、JS、icon 一律走 `_headers` 快取 30 天（`max-age=2592000`，不加 `immutable`，所以按重新整理仍會向伺服器確認）**：`style.css`、`fa-icons.css`、`script.js`、`common.js`、`admin.js`、`theme-init.js`、`css-async.js`、`load-guard.js`、`voice-search.js`、`newyear-fireworks.js`、`vendor/*`、`icons/*`、`favicon.ico`。所有引用處都帶 `?v=` 版號，**內容改了就一定要把所有引用處的版號加一**（版號現值以實際檔案與 `check:versions` 為準，文件不記數字）：
 
 - `style.css`：`index.html`、`admin.html`、`403.html`、`404.html` 四頁**要用同一個版號**（`403.html`、`404.html` 用根相對路徑 `/style.css?v=` 以相容巢狀 404 路徑）。
-- `fa-icons.css`：本地精簡版 Font Awesome 6.5.2 Free Solid 圖示表（僅收全站實際用到的 75 顆原版 SVG，以 `.fa-solid::before` + CSS `mask-image` 繪製，`-webkit-mask-*` 用 longhand 相容 Safari 15.0–15.3；新增未收錄的 `fa-*` 圖示時需補進這份表並加版號）。`index.html`、`admin.html`、`404.html`（根相對路徑 `/fa-icons.css?v=`）共用同版號，`403.html` 無圖示不載入。
+- `fa-icons.css`：本地精簡版 Font Awesome 6.5.2 Free Solid 圖示表（僅收全站實際用到的原版 SVG，以 `.fa-solid::before` + CSS `mask-image` 繪製，`-webkit-mask-*` 用 longhand 相容 Safari 15.0–15.3；新增未收錄的 `fa-*` 圖示時需補進這份表並加版號）。`index.html`、`admin.html`、`404.html`（根相對路徑 `/fa-icons.css?v=`）共用同版號，`403.html` 無圖示不載入。
 - `script.js`（只有 `index.html`）、`admin.js`（只有 `admin.html`）、`common.js`（兩頁都引用，改了兩邊版號一起更新）；三頁底部腳本均帶 `defer` 保持順序且不阻塞渲染。
 - `theme-init.js`、`css-async.js`、`load-guard.js`、`vendor/chart.umd.min.js`、`vendor/html2canvas.min.js`、`voice-search.js`、`newyear-fireworks.js`、`icons/*`（含 `manifest.json`、`sw.js`）均帶 `?v=`。`check:versions` 認得 HTML 屬性（含前導 `/`）、`script.src`／`link.href` 賦值與 `createVendorScriptLoader(...)` 字面字串參數。
 - 改完跑 `cd worker && npm run check:versions -- --base=origin/main`（檢查缺版號、跨頁不一致、改檔忘記加版號）。發佈前另跑 `cd worker && npm run build:pages` 以 esbuild 壓縮自寫 JS／CSS（含 `fa-icons.css`）至 `dist/`。
