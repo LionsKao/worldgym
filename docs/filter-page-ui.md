@@ -4,7 +4,7 @@
 
 ## 分店區
 
-- 頂端 `#branchSectionHead` 只有位置標籤與 1／3／5 km 距離鈕。「xx全選」鈕在各地區裡（`.zone-group` 最前面），跟地區標題 `.zone-toggle`、分店膠囊排在同一行（`.zone-group` 是 `display:contents`）。台北區有「台北」「新北」兩顆；台中、台南、高屏各一顆；**桃園、新竹刻意沒有全選**：語音搜尋把每顆全選鈕當成整區詞，新竹區含苗栗，加了會讓講「新竹」變成連苗栗一起選。
+- 頂端 `#branchSectionHead` 只有位置標籤與 1／3／5 km 距離鈕。「xx全選」鈕在各地區裡（`.zone-group` 最前面），跟地區標題 `.zone-toggle`、分店膠囊排在同一行（`.zone-group` 是 `display:contents`）。台北區有「台北」「新北」兩顆；桃園、台中、台南、高屏各一顆；新竹一顆，**選整個新竹區（含苗栗）**，不是只選新竹縣市。語音搜尋把每顆全選鈕當成整區詞，所以講「新竹」也會連苗栗一起選；只要苗栗要講「苗栗」。
 - 全選鈕的 `data-select-all-city`／`data-select-all-zone` 也是語音整組詞的來源（`voice-search.js` 的 `branchTerms()` 從 `#branchGrid` 讀），範圍跟按鈕一致。新增或搬動全選鈕不用改語音，但要跑 `npm run test:voice`。
 - **收合的地區看不到它的全選鈕**（已接受）：要先展開再按；全選會自動展開該地區。收合時靠標題上的已選數量徽章看選了幾間。
 - `updateZoneCounts()` 由 `updateSubmitState()` 呼叫（勾選、全選、套用最愛、定位、語音、重設都會經過）：更新徽章 `.zone-count`、全選鈕的 `.on` 與 `aria-pressed`、地區標題的 `aria-label`（「台北，已選 22 間」；沒選時移除）。新增會改勾選的路徑若沒經過 `updateSubmitState()`，徽章會過期。

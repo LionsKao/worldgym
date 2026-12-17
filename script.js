@@ -861,7 +861,7 @@ function initBranchGrid(){
     }
   }
 
-  // 全選鈕在各地區裡（跟地區標題、分店膠囊同一行），所以從 grid 找；桃園、新竹沒有全選（語音搜尋把每顆全選鈕當成整區詞）。
+  // 全選鈕在各地區裡（跟地區標題、分店膠囊同一行），所以從 grid 找；桃園的鈕選該縣市，新竹的鈕選整個新竹區（含苗栗）。
   // 每顆鈕管的分店清單只算一次（分店 checkbox 寫死在 HTML，不會增減），updateZoneCounts 每次勾選都會用到。
   grid.querySelectorAll("[data-select-all-city]").forEach(btn => {
     const cityName = btn.dataset.selectAllCity;

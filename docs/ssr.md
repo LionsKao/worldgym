@@ -58,4 +58,4 @@
 
 - 首頁 `<title>`／`og:title`／`twitter:title` 是「💪 WG課表查詢｜World Gym 世界健身課表」（熱門搜尋詞多含 world gym、世界健身）；`og:site_name` 是「💪 WG課表查詢」；JSON-LD 的 `name` 是「WG課表查詢」（沒有 emoji，`alternateName` 是 `worldgym.pages.dev`）；分店頁標題後綴是「｜WG課表查詢」（**不加 emoji**）。首頁與分店頁的 WebSite 節點要一致（`index.html` 與 `functions/_lib/ssrBranch.js` 的 `WEBSITE_NODE`）。
 - **不能動**：`apple-mobile-web-app-title` 與 `manifest.json` 的 `short_name` 必須維持四個字「課表查詢」（見 CLAUDE.md）。`manifest.json` 的 `name` 是「World Gym 課表查詢」。
-- 仍沿用舊名稱、沒有統一成「WG課表查詢」的地方：`llms.txt`（第 1、9 行）、`index.html` 的隱藏說明文字與 h1 隱藏前綴「World Gym（WG）」、`sw.js` 推播預設標題。
+- 仍沿用舊名稱、沒有統一成「WG課表查詢」的地方：`index.html` 的隱藏說明文字與 h1 隱藏前綴「World Gym（WG）」、`sw.js` 推播預設標題。
