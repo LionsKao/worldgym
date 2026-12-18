@@ -10,7 +10,7 @@
   - 前端已上線 esbuild 壓縮版 `dist/`、本地原版 Font Awesome 6.5.2 SVG 圖示表（`fa-icons.css`，已移除 `cdnjs.cloudflare.com`）、`/filterOptions` 與 `/ads` 本機 SWR 快取、老師按需搜尋與分幀展開、`<script defer>` 與 `<main>` 語意標籤。
   - **Pages 與 Worker 的 Git 自動部署都已關閉，push 到 `main` 不會上線**：Pages 在 `worker/` 跑 `npm run build:pages` 後於 repo 根目錄執行 `wrangler pages deploy dist --branch main`；Worker 在 `worker/` 跑 `npm run deploy`（見 `docs/deploy.md`）。
 
-- **CSS 動畫調整（`docs/animation-audit.md` 的批次 A～D）已改完但尚未上線**，正式站仍是舊版：
+- **CSS 動畫調整（`docs/animation-audit.md` 的批次 A～D）已上線**（Pages 與 Worker 都已手動部署；Worker 這次只刪掉 `analytics.js` 兩個沒人呼叫的函式，行為無差別）：
   - A：減少動態效果的漏洞（平滑捲動、展開收合、箭頭旋轉、縮放、載入點、下拉更新回彈）逐項降級。
   - B：`style.css` 的 `:root` 新增 `--dur-fast`／`--dur-base`／`--dur-slow`／`--ease`，transition 改用它們；`script.js` 的 `cssDurationMs()` 讀 `--dur-base`，取代載入遮罩與最愛刪除的寫死毫秒。
   - C：桌面語音等化器改 `scaleY`。D：全站按壓回饋（`:active` 縮 .96）、自製下拉淡入淡出、留言成功淡入、移除錄音鈕的 `voice-glow` 光暈。
