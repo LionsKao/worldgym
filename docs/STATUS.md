@@ -4,15 +4,15 @@
 
 ## 現在的狀態
 
-- **正式站（`worldgym.pages.dev` 與 `worldgym-api`）尚未包含「複製結果列不帶出朗讀用隱藏時間」的修正**（`.spoken-time`）；其餘現況：
+- **正式站（`worldgym.pages.dev` 與 `worldgym-api`）已是最新程式**，含 iPhone／iPad 語音錄音的停止鈕與剩餘時間進度環（錄音上限 6 秒、可隨時提前停止）。其餘現況：
   - 根目錄 `wrangler.toml` 已納入 Pages Production 綁定（D1 `DB`＋Service Binding `API -> worldgym-api`），同源 `/api/*` 代理與 `caches.default` 邊緣快取已實測命中（`X-API-Cache: HIT`）。
   - Worker 每 IP 每分鐘限流已改用 Cloudflare 原生 `[[ratelimits]]` binding（`RL_5`～`RL_60`），已於正式站驗證延遲大幅下降。
   - 前端已上線 esbuild 壓縮版 `dist/`、本地原版 Font Awesome 6.5.2 SVG 圖示表（`fa-icons.css`，已移除 `cdnjs.cloudflare.com`）、`/filterOptions` 與 `/ads` 本機 SWR 快取、老師按需搜尋與分幀展開、`<script defer>` 與 `<main>` 語意標籤。
-  - **Pages Git 自動部署目前已關閉**：發佈 Pages 需在 `worker/` 跑 `npm run build:pages` 後於 repo 根目錄執行 `wrangler pages deploy dist --branch main`（見 `docs/deploy.md`）。
+  - **Pages 與 Worker 的 Git 自動部署都已關閉，push 到 `main` 不會上線**：Pages 在 `worker/` 跑 `npm run build:pages` 後於 repo 根目錄執行 `wrangler pages deploy dist --branch main`；Worker 在 `worker/` 跑 `npm run deploy`（見 `docs/deploy.md`）。
 
 ## 待維護者決定
 
-- 發佈上述複製修正：Pages 要依下面的流程手動發佈才會上線。
+- 語音錄音的音量條目前是模擬的起伏（麥克風被靜音時照樣會動）。要改成真的音量得用 `AudioContext`／`AnalyserNode` 接同一條 stream，可能影響 iOS 的音訊 session，要不要做、做的話要在 iPhone 實機驗證（見 `docs/voice-search.md`）。
 
 ## 等外部結果
 
@@ -24,6 +24,7 @@
 
 ## 還沒驗證的項目
 
+- **iPhone 實機：語音錄音的停止鈕與進度環**。只在桌面瀏覽器用假麥克風測過；沒驗證的有：Safari 上進度環是否勻速縮短（用實際圓周而非 `pathLength`）、按停止後立即轉圈圈、各種結束路徑（提前停止、滿 6 秒、切背景、拒絕權限）後狀態列橘點是否熄滅、6 秒上限對一般長度句子夠不夠、錄音檔大小是否仍在 Worker 256KB 內（看後台 `too_large` 次數）。
 - 複製修正只在正式站頁面注入同樣樣式測過選取內容，沒有實際貼上、也沒在 Safari／Firefox 測過；螢幕閱讀器（VoiceOver、NVDA）朗讀「8點30分」與列表語意都沒實機驗證。
 - iPhone 實機：原生 `<dialog>` modal（下載圖片預覽與長按儲存、定位與通知權限、最愛編輯）、`<meta name="color-scheme">` 在 PWA 的表現、本地 `fa-icons.css`（特別是 Safari 15.x 與深色模式／最愛晶片對齊與 `drop-shadow`）、`html2canvas` 實機截圖。
 - iPhone 實機：搜尋框與留言框 16px 不放大頁面、老師放大鏡點了跳出鍵盤、老師分幀展開在非 `calc-size()`（Safari／Firefox）的手感、已選數量徽章位置、自製下拉的 VoiceOver 唸法。
