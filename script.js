@@ -1690,6 +1690,14 @@ function resolveFavEditIndex(favs){
 function prefersReducedMotion(){
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+// 讀 style.css :root 的時長變數（--dur-fast／--dur-base／--dur-slow）轉成毫秒；讀不到用 fallbackMs。
+// 要等 CSS 淡出再收尾的 JS 用它，時長就只有 CSS 一份。
+function cssDurationMs(name, fallbackMs){
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const n = parseFloat(raw);
+  if (!Number.isFinite(n)) return fallbackMs;
+  return raw.endsWith("ms") ? n : n * 1000;
+}
 // 等 el「自己」的 CSS 動畫結束就呼叫 done（只呼叫一次）：子元素的動畫結束事件會冒泡上來，那個不算；
 // animationend 沒來（分頁在背景等）時，fallbackMs 之後照樣呼叫，fallbackMs 只要比動畫長就好。
 // 兩條路誰先到誰收尾，另一條一併取消。
@@ -1705,7 +1713,8 @@ function whenAnimationDone(el, fallbackMs, done){
 }
 // 晶片收合消失：套 .removing 動畫（style.css 的 fav-remove），結束後呼叫 done（只呼叫一次）。
 // 資料都在動畫開始前就處理好了，動畫只是視覺；使用者設了「減少動態效果」就直接 done。
-const FAV_REMOVE_START_DELAY_MS = 180; // 刪除：等編輯視窗淡出（.2s）完，不然動畫被灰幕蓋住
+// 刪除：等編輯視窗淡出完（style.css 的 --dur-base）再開始收合，不然動畫被灰幕蓋住
+const favRemoveStartDelayMs = () => cssDurationMs("--dur-base", 200);
 const FAV_COLLAPSE_FALLBACK_MS = 1000; // 比 fav-remove 的 .3 秒長就好
 function collapseChip(chip, done){
   if (prefersReducedMotion()){ done(); return; }
@@ -1724,7 +1733,7 @@ favDeleteBtn.addEventListener("click", () => {
   trackEvent("delete_favorite");
   const { chip } = favEdit;
   closeFavoriteModal();
-  setTimeout(() => (chip.isConnected ? collapseChip(chip, renderFavorites) : renderFavorites()), FAV_REMOVE_START_DELAY_MS);
+  setTimeout(() => (chip.isConnected ? collapseChip(chip, renderFavorites) : renderFavorites()), favRemoveStartDelayMs());
 });
 favNameInput.addEventListener("input", syncFavNameField);
 favNameInput.addEventListener("keydown", (e) => {
@@ -3205,7 +3214,7 @@ function showResultView(){
   setCopyMenuOpen(false); // 上一次離開時選單可能還開著
   updateFavoriteHeart();
   setHidden(["backBtnWrap"], false);
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 // 結果畫面出現後把焦點移到（看不見的）結果標題：螢幕閱讀器會讀出「查詢結果，共 N 筆」，鍵盤焦點也不會留在
 // 剛被隱藏的篩選表單或被重繪掉的老師連結上。preventScroll：捲動由 showResultView 的 scrollTo 負責。
@@ -3234,7 +3243,7 @@ function showMailView(){
   setHidden(["mailSentOverlay"], true);
   document.getElementById("mailSendBtn").disabled = false;
   renderReminderList();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 function showFilterView(){
   setHidden(["resultView", "backBtnWrap", "reminderView", "mailView", "searchTrendSheet", "branchStatsSheet", "courseStatsSheet", "teacherStatsSheet", "mailDisclaimerSheet", "quickLinksSheet", "mailBackBtnWrap"], true);
@@ -3854,7 +3863,7 @@ async function init(){
         if (ssrSchedule) document.querySelector(".page")?.appendChild(ssrSchedule);
       }
       overlay.classList.add("fade-out");
-      setTimeout(() => overlay.remove(), 200);
+      setTimeout(() => overlay.remove(), cssDurationMs("--dur-base", 200)); // 等 #loadingOverlay.fade-out 的淡出跑完
     }
     try { startSnow(); } catch(e){ console.error("彩蛋啟動失敗", e); } // 只是裝飾，出錯就算了
     if (newYearReady){

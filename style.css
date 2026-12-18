@@ -20,6 +20,10 @@
   --cream-rainbow-cycle:#ef9a93 0,#f5b27a 10.61px,#f1d36b 21.21px,#9bd09d 31.82px,#8bbbe9 42.43px,#b496da 53.03px,#ef9a93 63.64px;
   /* 聖誕的紅綠糖果斜紋（彩蛋期間的限時色票，晶片樣式永久保留）：135° 方向每 31.82px 一個循環（紅、綠各半）。 */
   --xmas-stripe:repeating-linear-gradient(135deg,#c8453e 0,#c8453e 15.91px,#2f8f5b 15.91px,#2f8f5b 31.82px);
+  /* 動畫時長與緩動：三級時長加一個緩動，新增 transition 一律用這幾個，不要再寫死秒數。
+     fast：hover 顏色、箭頭、tooltip；base：預設（顏色、淡入淡出、對話框、浮層）；slow：展開收合高度、主題切換、晶片收合。
+     script.js 的 cssDurationMs() 會讀 --dur-base，等對話框與載入遮罩淡出的 JS 時間要跟它一起走，不要另外寫死毫秒。 */
+  --dur-fast:.15s; --dur-base:.2s; --dur-slow:.3s; --ease:ease;
   --navy-ink:#3a3a4a; --chart-tip:#2b2b2b; /* 深色主題下會換掉：navy 當「文字／邊框色」用的地方、圖表提示框底色 */
 }
 html{ overflow-y:scroll; }
@@ -32,8 +36,9 @@ html{ overflow-y:scroll; }
   box-shadow:0 2px 8px rgba(0,0,0,0.15); display:flex; align-items:center; justify-content:center;
   color:var(--coral); font-size:15px; z-index:2000; pointer-events:none;
 }
-.ptr-indicator.ptr-releasing{ transition:transform .2s ease; }
-.ptr-indicator.ptr-refreshing i{ animation:ptr-spin .8s linear infinite; }
+.ptr-indicator.ptr-releasing{ transition:transform var(--dur-base) var(--ease); }
+.ptr-indicator.ptr-refreshing i{ animation:ptr-spin .8s linear infinite; } /* 轉圈是「更新中」的狀態指示，減少動態時也保留 */
+@media (prefers-reduced-motion:reduce){ .ptr-indicator.ptr-releasing{ transition:none; } }
 @keyframes ptr-spin{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
 body{
   margin:0; padding:32px 16px 110px; color:var(--ink);
@@ -102,22 +107,22 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 /* 老師搜尋：放大鏡在老師圖示右邊，點了才橫向展開成搜尋框（同一行，不多佔高度）。收合是跟老師圖示（.section-tag）同大小的膠囊（48×31）、只看得到放大鏡；
    展開時 flex-grow 0→1 長滿這一行剩下的寬度。高度固定 31px，跟老師圖示同高，不隨字級變（iOS 的 16px 只影響字大小）。
    收合時輸入框與清除鈕用 visibility:hidden，鍵盤跟讀屏都不會跑進去；開關由 script.js 切換 .open。 */
-.search-wrap{ position:relative; flex:0 0 48px; height:31px; min-width:48px; transition:flex-grow .25s ease; }
+.search-wrap{ position:relative; flex:0 0 48px; height:31px; min-width:48px; transition:flex-grow var(--dur-base) var(--ease); }
 .search-wrap.open{ flex:1 1 48px; }
 .search-toggle{
   position:absolute; left:0; top:0; z-index:1; box-sizing:border-box; width:48px; height:31px; padding:0;
   display:flex; align-items:center; justify-content:center;
   border:1.5px dashed var(--line); border-radius:999px; background:var(--paper); color:var(--sub);
-  font-size:13px; line-height:1; cursor:pointer; transition:border-color .2s ease, color .2s ease;
+  font-size:13px; line-height:1; cursor:pointer; transition:border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
 }
 .search-toggle:focus-visible{ outline:2px solid var(--accent, var(--navy-ink)); outline-offset:2px; }
 .search-wrap.open .search-toggle{ border-color:transparent; background:transparent; }
 @media (hover:hover){ .search-wrap:not(.open) .search-toggle:hover{ border-color:var(--accent); color:var(--accent); } }
 .search-wrap .section-search{
   height:31px; margin:0; padding:0 36px 0 44px; line-height:normal;
-  opacity:0; visibility:hidden; transition:opacity .2s ease, visibility 0s linear .25s; /* 收合時等動畫跑完才 hidden */
+  opacity:0; visibility:hidden; transition:opacity var(--dur-base) var(--ease), visibility 0s linear var(--dur-base); /* 收合時等動畫跑完才 hidden */
 }
-.search-wrap.open .section-search{ opacity:1; visibility:visible; transition:opacity .2s ease; } /* 展開要立刻 visible，focus() 才進得去 */
+.search-wrap.open .section-search{ opacity:1; visibility:visible; transition:opacity var(--dur-base) var(--ease); } /* 展開要立刻 visible，focus() 才進得去 */
 .search-wrap .search-clear{ visibility:hidden; }
 .search-wrap.open .search-clear{ display:flex; visibility:visible; } /* 展開時一律顯示：有字是清除、沒字是收合 */
 @media (prefers-reduced-motion:reduce){
@@ -141,7 +146,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   padding:0 14px; border:1.5px solid var(--line); border-radius:999px;
   font-size:12.5px; cursor:pointer; background:var(--paper); font-weight:700;
   color:var(--ink); user-select:none; white-space:nowrap;
-  transition:background-color .2s ease, color .2s ease, border-color .2s ease;
+  transition:background-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease), transform .1s var(--ease);
 }
 /* 所有 :hover 效果都包在 (hover:hover) 裡：觸控裝置點一下之後 :hover 會黏在那顆上，虛線外框一直留著。 */
 @media (hover:hover){
@@ -170,7 +175,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   padding:0 14px; border:1.5px dashed var(--line); border-radius:999px;
   font-size:12.5px; cursor:pointer; background:var(--paper); font-weight:700;
   color:var(--ink); user-select:none; white-space:nowrap; font-family:inherit;
-  transition:border-color .2s ease, color .2s ease;
+  transition:border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease), transform .1s var(--ease);
 }
 @media (hover:hover){ .pill-btn:hover{ border-color:var(--accent); color:var(--accent); } }
 .pill input:focus-visible + label{ outline:2px solid var(--accent); outline-offset:2px; }
@@ -198,14 +203,17 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .custom-select-trigger:focus-visible{ outline:2px solid var(--accent, var(--navy-ink)); outline-offset:2px; }
 .custom-select-option:focus-visible{ outline:2px solid var(--accent, var(--navy-ink)); outline-offset:-2px; } /* 鍵盤操作時選項會真的拿到焦點（common.js），要看得出在哪一項 */
 .custom-select-label{ flex:1; min-width:0; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.custom-select-arrow{ flex:none; font-size:11px; color:var(--sub); transition:transform .15s ease; }
+.custom-select-arrow{ flex:none; font-size:11px; color:var(--sub); transition:transform var(--dur-fast) var(--ease); }
 .custom-select.open .custom-select-arrow{ transform:rotate(180deg); }
 .custom-select-menu{
   display:none; position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:20;
   background:var(--paper); border:1.5px solid var(--line); border-radius:14px;
   box-shadow:0 8px 24px rgba(0,0,0,0.12); padding:6px; max-height:240px; overflow-y:auto;
 }
-.custom-select.open .custom-select-menu{ display:block; }
+.custom-select-menu{ opacity:0; transition:opacity var(--dur-fast) var(--ease), display var(--dur-fast) allow-discrete; }
+.custom-select.open .custom-select-menu{ display:block; opacity:1; }
+.custom-select:not(.open) .custom-select-menu{ pointer-events:none; } /* 淡出的 .15s 內不要吃到點擊 */
+@starting-style{ .custom-select.open .custom-select-menu{ opacity:0; } } /* 不支援 allow-discrete／@starting-style 的瀏覽器退化成瞬間開關 */
 .custom-select-option{
   padding:8px 12px; border-radius:10px; font-size:12.5px; font-weight:600; color:var(--ink);
   cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center;
@@ -232,7 +240,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 
 .collapsible{
   position:relative; max-height:160px; overflow:hidden;
-  transition:max-height .3s ease;
+  transition:max-height var(--dur-slow) var(--ease);
 }
 #courseWrap{ max-height:240px; }
 .collapsible.expanded, #courseWrap.expanded{ max-height:3000px; } /* #courseWrap 的 id 優先權比 .collapsible.expanded 高，要另外寫，搜尋展開（清掉 inline 快照）時才不會被蓋回 240px */
@@ -240,24 +248,27 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
    （script.js 的 setSectionExpanded 用同一個 CSS.supports 判斷，支援時不寫 inline max-height）。其他瀏覽器沿用上面的 max-height 寫法。
    展開要寫 #courseWrap.expanded：#courseWrap 的 id 優先權比 .collapsible.expanded 高，不另外寫會被蓋回 240px。 */
 @supports (height: calc-size(auto, min(size, 160px))){
-  .collapsible{ max-height:none; height:calc-size(auto, min(size, 160px)); transition:height .3s ease; }
+  .collapsible{ max-height:none; height:calc-size(auto, min(size, 160px)); transition:height var(--dur-slow) var(--ease); }
   #courseWrap{ max-height:none; height:calc-size(auto, min(size, 240px)); }
   .collapsible.expanded, #courseWrap.expanded{ max-height:none; height:calc-size(auto, size); } /* max-height:none 要蓋掉上面 .collapsible.expanded 的 3000px，老師區內容比 3000px 高 */
 }
 .collapsible .fade-overlay{
   position:absolute; left:0; right:0; bottom:0; height:60px;
   background:linear-gradient(to bottom, rgba(247,245,239,0) 0%, var(--paper) 60%);
-  pointer-events:auto; cursor:default; transition:opacity .2s ease;
+  pointer-events:auto; cursor:default; transition:opacity var(--dur-base) var(--ease);
 }
 .collapsible.expanded .fade-overlay{ opacity:0; pointer-events:none; }
+/* 減少動態效果：展開收合直接切換（要放在上面的 @supports 區塊之後，才蓋得過 calc-size 那條路的 transition） */
+@media (prefers-reduced-motion:reduce){ .collapsible{ transition:none; } }
 .more-btn-row{ display:flex; justify-content:center; margin-top:6px; }
 .more-btn{
   display:flex; align-items:center; justify-content:center;
   height:31px; padding:0 22px; border:1.5px solid var(--line); border-radius:999px;
   background:var(--paper); color:var(--sub); cursor:pointer;
+  transition:border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease), transform .1s var(--ease);
 }
 @media (hover:hover){ .more-btn:hover{ border-style:dashed; border-color:var(--accent); color:var(--accent); } }
-.more-btn i{ transition:transform .2s ease; font-size:12px; }
+.more-btn i{ transition:transform var(--dur-base) var(--ease); font-size:12px; }
 .more-btn.expanded i{ transform:rotate(180deg); }
 
 .zone-toggle {
@@ -270,11 +281,11 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   color: var(--accent);
   font-weight: 700; font-size: 12.5px;
   font-family: var(--font-ui); cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition: background-color var(--dur-base) var(--ease);
 }
 
 .zone-toggle i {
-  font-size: 11px; transition: transform .2s ease;
+  font-size: 11px; transition: transform var(--dur-base) var(--ease);
 }
 /* 地區標題的已選分店數；0 間時 hidden。收合的地區也看得出裡面選了幾間。
    浮在標題右上角（absolute，不佔寬度）：數字出現、變兩位數都不會讓後面的膠囊位移，連點兩下才不會點歪。 */
@@ -299,6 +310,8 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .zone-toggle.expanded i {
   transform: rotate(180deg);
 }
+/* 減少動態效果：箭頭直接換方向，不做旋轉過場（要放在三個箭頭各自的規則之後） */
+@media (prefers-reduced-motion:reduce){ .custom-select-arrow, .more-btn i, .zone-toggle i{ transition:none; } }
 .zone-group{ display:contents; }
 .zone-group.collapsed{ display:none; }
 
@@ -311,7 +324,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   font-size:22px; border:none; background:var(--coral); color:#fff; cursor:pointer;
   box-shadow:0 6px 16px rgba(232,96,76,0.45);
   display:flex; align-items:center; justify-content:center;
-  transition:background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .1s ease, opacity .4s ease;
+  transition:background-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease), transform .1s var(--ease), opacity .4s var(--ease);
 }
 .submit-btn:disabled{
   background:#ccc; color:#999; cursor:not-allowed; box-shadow:none; pointer-events:none;
@@ -352,15 +365,15 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 }
 .voice-eq{ display:none; align-items:flex-end; gap:3px; height:14px; }
 .voice-eq span, .voice-bars span{ width:3px; background:#fff; border-radius:2px; }
-.voice-eq span{ animation:voice-eq-bounce .9s ease-in-out infinite; }
+.voice-eq span{ height:14px; transform-origin:bottom; transform:scaleY(.286); animation:voice-eq-bounce .9s ease-in-out infinite; } /* 固定高度、只動 transform（不觸發版面）；.286 ≈ 4/14，等於原本最矮 4px */
 .voice-eq span:nth-child(1){ animation-delay:0s; }
 .voice-eq span:nth-child(2){ animation-delay:.15s; }
 .voice-eq span:nth-child(3){ animation-delay:.3s; }
 .voice-eq span:nth-child(4){ animation-delay:.45s; }
-@keyframes voice-eq-bounce{ 0%,100%{ height:4px; } 50%{ height:14px; } }
+@keyframes voice-eq-bounce{ 0%,100%{ transform:scaleY(.286); } 50%{ transform:scaleY(1); } }
 /* iOS 錄音路徑（.voice-recording，與桌面的 .voice-listening 互斥，由 refreshSubmitIcon 加上）：聆聽中的鈕變「停止」鈕——
    中間實心方塊、左右各三根音量條，外圍進度環從滿圈勻速縮到空（環的長度＝剩餘錄音時間，動畫時間是 script.js 設的 --voice-max）。
-   進度環是資訊所以減少動態效果時照跑；脈動光暈與音量條是裝飾，只在 no-preference 播放。
+   進度環是資訊所以減少動態效果時照跑；音量條是裝飾，只在 no-preference 播放。
    進度環與方塊只在 .voice-recording 顯示，每次重新顯示動畫自然從頭跑。 */
 #scheduleSubmitBtn.voice-recording{ position:relative; }
 #scheduleSubmitBtn.voice-recording i{ display:none; }
@@ -372,11 +385,6 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .voice-bars span{ height:20px; opacity:.9; transform:scaleY(.15); }
 @media (prefers-reduced-motion:no-preference){
   #scheduleSubmitBtn.voice-recording .voice-bars{ display:flex; }
-  #scheduleSubmitBtn.voice-recording{ animation:voice-glow 1.8s ease-in-out infinite; }
-}
-@keyframes voice-glow{
-  0%,100%{ box-shadow:0 6px 16px rgba(232,96,76,0.45); }
-  50%{ box-shadow:0 6px 26px rgba(232,96,76,0.75); }
 }
 #scheduleSubmitBtn .voice-ring{ position:absolute; inset:-8px; width:96px; height:96px; transform:rotate(-90deg); pointer-events:none; overflow:visible; }
 .voice-ring circle{ fill:none; stroke:var(--coral); stroke-width:5; stroke-linecap:round; }
@@ -405,20 +413,20 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 }
 .copy-menu-item{
   opacity:0; visibility:hidden; transform:translateY(24px) scale(.5);
-  transition:opacity .18s ease, transform .18s ease, visibility 0s linear .18s;
+  transition:opacity var(--dur-base) var(--ease), transform var(--dur-base) var(--ease), visibility 0s linear var(--dur-base);
 }
 .copy-menu.open .copy-menu-items{ pointer-events:auto; }
 .copy-menu.open #copyMenuBtn{ background:#a0a0a8; box-shadow:0 6px 16px rgba(0,0,0,0.18); } /* 展開時主鈕變灰的 ×，跟下面三顆有顏色的選項區分開 */
 .copy-menu.open .copy-menu-item{
   opacity:1; visibility:visible; transform:none;
-  transition:opacity .18s ease, transform .18s ease, visibility 0s;
+  transition:opacity var(--dur-base) var(--ease), transform var(--dur-base) var(--ease), visibility 0s;
 }
 /* + 選擇器只會分出「前面有沒有東西」兩種狀態，3 顆以上時第 2、3 顆會套到同一個值、沒有依序的效果，改成逐一指定。 */
 .copy-menu.open .copy-menu-item:nth-child(2){ transition-delay:.04s; }
 .copy-menu.open .copy-menu-item:nth-child(3){ transition-delay:.08s; }
 @media (prefers-reduced-motion:reduce){ .copy-menu-item, .copy-menu.open .copy-menu-item{ transition:none; } }
 .hidden{ display:none; }
-#filterForm, #resultView, #mailView, #reminderView{ transition:opacity .2s ease; }
+#filterForm, #resultView, #mailView, #reminderView{ transition:opacity var(--dur-base) var(--ease); }
 #filterForm.view-fade-in, #resultView.view-fade-in, #mailView.view-fade-in, #reminderView.view-fade-in{ opacity:0; }
 .tooltip-wrap{ position:relative; display:inline-flex; }
 .tooltip-wrap.hidden{ display:none; }
@@ -427,7 +435,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   padding:8px 14px; border-radius:12px; white-space:nowrap; z-index:600;
   box-shadow:0 6px 16px rgba(0,0,0,0.18);
   opacity:0; visibility:hidden; transform:translate(-50%, 6px);
-  transition:opacity .15s ease, transform .15s ease, visibility .15s ease;
+  transition:opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), visibility var(--dur-fast) var(--ease);
 }
 .hint-tooltip{ position:absolute; left:50%; bottom:100%; margin-bottom:10px; }
 .hint-tooltip.wrap{ white-space:normal; width:220px; text-align:center; line-height:1.5; }
@@ -448,7 +456,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   background:rgba(43,43,43,0.45);
   align-items:center; justify-content:center; z-index:1000;
   opacity:0;
-  transition:opacity .2s ease, display .2s allow-discrete, overlay .2s allow-discrete;
+  transition:opacity var(--dur-base) var(--ease), display var(--dur-base) allow-discrete, overlay var(--dur-base) allow-discrete;
 }
 .modal-overlay:not([open]){ display:none; } /* 原生 <dialog> 的 UA 預設；寫出來是給沒有 <dialog> 的舊瀏覽器（common.js 備援）用 */
 .modal-overlay[open]{ display:flex; opacity:1; }
@@ -491,10 +499,15 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .modal-btn{
   flex:1; height:38px; border-radius:999px; font-weight:800; font-size:13px;
   cursor:pointer; font-family:inherit; border:1.5px solid var(--line); background:var(--paper); color:var(--sub);
-  transition:background-color .2s ease, border-color .2s ease, color .2s ease;
+  transition:background-color var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease), transform .1s var(--ease);
 }
 @media (hover:hover){ .modal-btn:hover{ border-color:var(--sub); } }
 .modal-btn:disabled{ background:#ccc; color:#999; border-color:#ccc; cursor:not-allowed; }
+/* 按下去的回饋：所有可按的圓形鈕與膠囊鈕統一縮到 .96（觸控與滑鼠都有，所以不包 hover:hover）。
+   減少動態效果時不縮放；disabled 的鈕不縮（灰色的 aria-disabled 愛心還是會縮，因為它按得下去、會顯示提示）。 */
+@media (prefers-reduced-motion:no-preference){
+  .submit-btn:active:not(:disabled), .modal-btn:active:not(:disabled), .pill-btn:active, .more-btn:active, .pill label:active{ transform:scale(.96); }
+}
 .modal-btn-confirm{ background:var(--coral); color:#fff; border-color:var(--coral); }
 @media (hover:hover){ .modal-btn-confirm:hover:not(:disabled){ background:#d8543f; border-color:#d8543f; } }
 
@@ -517,7 +530,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .fav-order-btn{
   width:30px; height:30px; border-radius:50%; border:1.5px solid var(--line); background:var(--paper);
   color:var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:13px;
-  transition:border-color .2s ease;
+  transition:border-color var(--dur-base) var(--ease);
 }
 @media (hover:hover){ .fav-order-btn:hover:not(:disabled){ border-color:var(--sub); } }
 .fav-order-btn:disabled{ opacity:.3; cursor:default; }
@@ -528,14 +541,14 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .fav-name-random-btn{
   flex-shrink:0; padding:0 14px; border:1.5px solid var(--line); border-radius:999px;
   background:var(--paper); color:var(--sub); cursor:pointer; font-size:15px;
-  transition:border-color .2s ease, border-style .2s ease, color .2s ease;
+  transition:border-color var(--dur-base) var(--ease), border-style var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
 }
 .fav-name-random-btn:focus{
   outline:none; border-style:dashed; border-color:var(--coral); color:var(--coral);
 }
 @media (hover:hover){ .fav-name-random-btn:hover{ border-style:dashed; border-color:var(--coral); color:var(--coral); } }
 .fav-name-input-wrap{ position:relative; flex:1; min-width:0; }
-.fav-name-input-wrap .section-search{ padding-right:36px; margin-bottom:0; transition:border-color .2s ease, border-style .2s ease; }
+.fav-name-input-wrap .section-search{ padding-right:36px; margin-bottom:0; transition:border-color var(--dur-base) var(--ease), border-style var(--dur-base) var(--ease); }
 .fav-name-input-wrap .section-search:focus{ outline:none; border-style:dashed; border-color:var(--coral); }
 @media (hover:hover){ .fav-name-input-wrap .section-search:hover{ border-style:dashed; border-color:var(--coral); } }
 .fav-preview-strip{
@@ -550,7 +563,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   display:flex; align-items:center; justify-content:center;
   width:32px; height:32px; border-radius:50%; border:1.5px solid transparent;
   background:var(--paper); color:var(--sub); cursor:pointer; font-size:14px;
-  transition:border-color .2s ease, color .2s ease, background-color .2s ease, transform .15s ease;
+  transition:border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease), background-color var(--dur-base) var(--ease), transform var(--dur-fast) var(--ease);
 }
 @media (hover:hover){ .fav-icon-options label:hover{ border-style:dashed; border-color:var(--navy-ink); color:var(--navy-ink); background:var(--bg); } }
 .fav-icon-options input:checked + label{
@@ -565,9 +578,15 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .fav-color-options label{
   position:relative; display:block; width:32px; height:32px; border-radius:50%; cursor:pointer;
   border:none; box-shadow:inset 0 0 0 1.5px rgba(0,0,0,0.08);
-  transition:box-shadow .2s ease, transform .15s ease;
+  transition:box-shadow var(--dur-base) var(--ease), transform var(--dur-fast) var(--ease);
 }
 @media (hover:hover){ .fav-color-options label:hover{ transform:scale(1.08); } }
+/* 減少動態效果：hover 不縮放、選中的放大只是靜態狀態不做過場，顏色與邊框變化保留 */
+@media (prefers-reduced-motion:reduce){
+  .fav-color-options label:hover{ transform:none; }
+  .fav-icon-options label{ transition-property:border-color, color, background-color; }
+  .fav-color-options label{ transition-property:box-shadow; }
+}
 .fav-color-options input:checked + label{
   transform:scale(1.08);
   box-shadow:0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
@@ -591,9 +610,10 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
   font-size:12.5px; font-weight:800; color:#fff; font-family:inherit;
   /* 長按會開編輯視窗：擋掉 iOS 長按的選字／預覽選單與雙擊縮放。 */
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:manipulation;
-  transition:transform .15s ease;
+  transition:transform var(--dur-fast) var(--ease);
 }
 .fav-item.pressing{ transform:scale(.94); }
+@media (prefers-reduced-motion:reduce){ .fav-item{ transition:none; } .fav-item.pressing{ transform:none; opacity:.7; } } /* 長按回饋改成變淡，不縮放 */
 /* 彩虹底色的最愛有四種：鮮豔的 .fav-rainbow（不會動）／.fav-rainbow-flow（流動，FAV_EDIT_NOTICE 提示 pill 也用它），
    奶油色系的 .fav-cream（不會動）／.fav-cream-flow（流動）。形狀都沿用 .fav-item。 */
 .fav-item:is(.fav-rainbow, .fav-rainbow-flow, .fav-cream, .fav-cream-flow, .fav-xmas-stripe){ text-shadow:0 1px 2px rgba(0,0,0,.45); }
@@ -617,7 +637,7 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 @media (prefers-reduced-motion:reduce){ .fav-item.fav-rainbow-flow::before, .fav-item.fav-cream-flow::before{ animation:none; } }
 /* 刪除最愛：先微微放大，再縮小淡出並把寬度收合到 0（--fav-w 是 JS 量好的原寬；margin-right 的 -6px 抵掉
    .pill-grid 的 gap，旁邊的晶片才會順順地補上來）。JS 只用 animationend 收尾，沒有對應的時間常數。 */
-.fav-item.removing{ overflow:hidden; white-space:nowrap; pointer-events:none; animation:fav-remove .3s ease forwards; }
+.fav-item.removing{ overflow:hidden; white-space:nowrap; pointer-events:none; animation:fav-remove var(--dur-slow) var(--ease) forwards; }
 @keyframes fav-remove{
   0%{ opacity:1; transform:scale(1); max-width:var(--fav-w); }
   30%{ opacity:1; transform:scale(1.08); max-width:var(--fav-w); }
@@ -689,8 +709,10 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
   position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
   background:rgba(255,255,255,0.5); border-radius:16px;
   font-size:12.5px; font-weight:800; color:var(--ink);
+  transition:opacity var(--dur-base) var(--ease);
 }
 .mail-sent-overlay.hidden{ display:none; }
+@starting-style{ .mail-sent-overlay{ opacity:0; } } /* 拿掉 .hidden 顯示時淡入 */
 
 #loadingOverlay{
   position:fixed; top:0; left:0; width:100%; height:100%;
@@ -708,16 +730,19 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 #loadingOverlay .blocks span:nth-child(4){ background:var(--navy); animation-delay:.45s; }
 @keyframes blink{ 0%,49%{ opacity:1; transform:scale(1);} 50%,100%{ opacity:.3; transform:scale(.8);} }
 
-#loadingOverlay.fade-out{ opacity:0; transition:opacity .2s; }
+/* 減少動態效果：載入的點只做明暗，不縮放（載入指示本身要保留） */
+@keyframes blink-opacity{ 0%,49%{ opacity:1; } 50%,100%{ opacity:.3; } }
+@media (prefers-reduced-motion:reduce){ #loadingOverlay .blocks span{ animation-name:blink-opacity; } }
+#loadingOverlay.fade-out{ opacity:0; transition:opacity var(--dur-base); }
 
 /* 課表通知：查詢結果列的鈴鐺(灰=未登記/黃=已登記)，跟「通知」清單區塊。 */
 .bell-icon{
-  flex-shrink:0; color:var(--sub); cursor:pointer; transition:color .2s ease, transform .1s ease;
+  flex-shrink:0; color:var(--sub); cursor:pointer; transition:color var(--dur-base) var(--ease), transform .1s var(--ease);
   padding:10px; margin:-10px; box-sizing:content-box;
 }
 .bell-icon.armed{ color:#f0b400; }
 .bell-icon.busy{ opacity:.5; pointer-events:none; }
-.reminder-row{ position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; transition:opacity .25s ease; }
+.reminder-row{ position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; transition:opacity var(--dur-base) var(--ease); }
 .reminder-row.fading-out{ opacity:0; }
 .reminder-text{ min-width:0; }
 .reminder-teacher{ color:var(--ink); }
@@ -728,7 +753,7 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
   position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
   background:rgba(255,255,255,.88); border-radius:14px;
   font-size:13px; font-weight:800; color:var(--ink);
-  opacity:0; transition:opacity .2s ease; pointer-events:none;
+  opacity:0; transition:opacity var(--dur-base) var(--ease); pointer-events:none;
 }
 .reminder-cancel-overlay.visible{ opacity:1; }
 /* 登記通知的小視窗：課前 30/60/90 分鐘三選一（radio pill，做法同 .fav-icon-options）。 */
@@ -738,7 +763,7 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
   display:flex; align-items:center; justify-content:center;
   height:34px; padding:0 14px; border-radius:999px; border:1.5px solid var(--line);
   background:var(--paper); color:var(--sub); cursor:pointer; font-size:13px; font-weight:800;
-  transition:border-color .2s ease, color .2s ease, background-color .2s ease;
+  transition:border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease), background-color var(--dur-base) var(--ease);
 }
 @media (hover:hover){ .remind-lead-options label:hover{ border-style:dashed; border-color:var(--navy-ink); color:var(--navy-ink); background:var(--bg); } }
 .remind-lead-options input:checked + label{ border-style:solid; border-color:var(--navy-ink); color:var(--navy-ink); background:var(--bg); }
@@ -816,6 +841,6 @@ html[data-theme="dark"] .qr-tooltip::after{ border-color:#fff transparent transp
   html.theme-switching *,
   html.theme-switching *::before,
   html.theme-switching *::after{
-    transition:background-color var(--theme-fade, .3s) ease, color var(--theme-fade, .3s) ease, border-color var(--theme-fade, .3s) ease, box-shadow var(--theme-fade, .3s) ease !important;
+    transition:background-color var(--theme-fade, var(--dur-slow)) var(--ease), color var(--theme-fade, var(--dur-slow)) var(--ease), border-color var(--theme-fade, var(--dur-slow)) var(--ease), box-shadow var(--theme-fade, var(--dur-slow)) var(--ease) !important;
   }
 }
