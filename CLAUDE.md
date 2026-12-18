@@ -91,7 +91,7 @@ cd worker && npm run build:pages                            # 發佈 Pages 前�
 - `test:voice`：案例在 `worker/scripts/voice-cases.mjs`，`npm run test:voice -- --say="句子"` 可直接看一句話的比對結果。見 `docs/voice-search.md`。
 
 ### Deploy
-Worker 走 push 到 `main` 自動部署（或手動 `cd worker && npm run deploy`）；**Pages 自動部署目前已關閉**，改在 repo 根目錄先建置壓縮版 `dist/` 再手動 `wrangler pages deploy dist --branch main`（會讀取根目錄 `wrangler.toml` 的 Production 綁定 `DB` 與 `API`）。完整說明見 [`docs/deploy.md`](docs/deploy.md)，地雷：
+**Worker 與 Pages 的 Git 自動部署目前都已關閉，push 到 `main` 不會上線**：Worker 手動 `cd worker && npm run deploy`；Pages 改在 repo 根目錄先建置壓縮版 `dist/` 再手動 `wrangler pages deploy dist --branch main`（會讀取根目錄 `wrangler.toml` 的 Production 綁定 `DB` 與 `API`）。完整說明見 [`docs/deploy.md`](docs/deploy.md)，地雷：
 - Worker 部署**不會**跑 D1 migration：改了 schema 要先 `d1 execute --remote --file=` 套 migration（或確保新舊程式相容）。
 - 手動 `wrangler pages deploy` 發布的是當下工作目錄，一定要在 repo **根目錄**執行（不要在 `hosting/` 下跑，否則找不到 `functions/`），部署前確認 `git status` 乾淨；`hosting/wrangler.jsonc` 對應的 `worldgym-web` Worker 已刪除，不要部署到它。
 - Pages 不套用 `.assetsignore`：非網站檔案（`worker/`、`hosting/`、`docs/`、`dist/`、`*.md`、`*.toml`、點開頭檔）靠 `functions/_middleware.js` 的 `isBlockedPath()` 回 404 擋掉。
@@ -146,6 +146,6 @@ Worker 走 push 到 `main` 自動部署（或手動 `cd worker && npm run deploy
 
 ## Secrets
 
-`worker/.dev.vars`（gitignore）本機開發用，需要 `MANUAL_SCRAPE_TOKEN` / `QUERY_TOKEN_SECRET` / `VAPID_PRIVATE_KEY`，`TEAMS_WEBHOOK_URL` 與 `ADMIN_SESSION_SECRET` 選填。正式環境五個 secret 都用 `npx wrangler secret put <名稱>` 設定；`QUERY_TOKEN_SECRET` 沒設會讓 `/queryClasses` 變 500，`TEAMS_WEBHOOK_URL` 沒設則留言端點回 503、月度掃描與爬蟲失敗通知靜默略過。secret 是 Worker 的執行期設定，Git 自動部署不會洗掉；wrangler 讀不出 secret 的值，只能覆寫。
+`worker/.dev.vars`（gitignore）本機開發用，需要 `MANUAL_SCRAPE_TOKEN` / `QUERY_TOKEN_SECRET` / `VAPID_PRIVATE_KEY`，`TEAMS_WEBHOOK_URL` 與 `ADMIN_SESSION_SECRET` 選填。正式環境五個 secret 都用 `npx wrangler secret put <名稱>` 設定；`QUERY_TOKEN_SECRET` 沒設會讓 `/queryClasses` 變 500，`TEAMS_WEBHOOK_URL` 沒設則留言端點回 503、月度掃描與爬蟲失敗通知靜默略過。secret 是 Worker 的執行期設定，重新部署不會洗掉；wrangler 讀不出 secret 的值，只能覆寫。
 
 `ADMIN_SESSION_SECRET`（選填但建議設，至少 32 字元隨機字串）：後台 session token 的簽章金鑰。沒設或不足 32 字元就退回從 `MANUAL_SCRAPE_TOKEN` 做無鹽 SHA-256 衍生的金鑰，session token 一旦外洩，攻擊者能離線猜登入密碼。**設定或更換它會讓目前所有後台登入失效**（要重新輸入密碼）。

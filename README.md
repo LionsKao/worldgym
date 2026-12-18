@@ -301,7 +301,7 @@ npm run check:branches -- --base=origin/main
 
 ## 🚀 部署
 
-- **Worker（`worldgym-api`）**：push 到 `main` 即由 Cloudflare Workers Builds 自動部署（根目錄 `worker`、指令 `npx wrangler deploy`，監看路徑 `*`）；非生產分支會以 `wrangler versions upload` 建預覽版本。需要立刻手動上線可跑 `cd worker && npm run deploy`。
+- **Worker（`worldgym-api`）**：**Git 自動部署已關閉**，push 到 `main` 不會上線，改手動 `cd worker && npm run deploy`。
 - **靜態站（Cloudflare Pages `worldgym`）**：**Git 自動部署目前已關閉**，改為發佈前先以 esbuild 壓縮至 `dist/`，再從 repo 根目錄手動部署（會一併打包 `functions/` 並套用根目錄 `wrangler.toml` 的 Production 綁定 `DB` 與 `API`）：
 
 ```bash
@@ -327,7 +327,7 @@ Pages 的 Production 綁定（D1 `DB` 與 Service Binding `API -> worldgym-api`�
 
 ### Secrets
 
-機密不放在 `wrangler.toml`，要設成 Worker 的 secret（只需做一次；Git 自動部署不會洗掉它們）：
+機密不放在 `wrangler.toml`，要設成 Worker 的 secret（只需做一次；重新部署不會洗掉它們）：
 
 ```bash
 cd worker
