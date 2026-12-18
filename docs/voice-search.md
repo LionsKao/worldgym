@@ -25,14 +25,17 @@
 - `filterForm` 的 submit 監聽器：`"starting"`／`"processing"` 再點一律 return（所有平台，否則會落到 `performSearch("manual")` 跳出誤導的「請先選擇一些分店或老師」），`"listening"` 時是提前結束。
 - **`starting`／`processing` 期間的每一個等待都要有上限**（等麥克風、上傳含讀回應內容、載入比對引擎），不然一卡住就停在這個狀態、篩選全被鎖住，只能重新整理。新增等待步驟比照辦理。
 - 任何出口都要走 `resetVoiceUI()`，iOS 錄音的麥克風也靠它放開。
-- 開了「減少動態效果」的使用者保留靜態麥克風，不要只靠動畫表示聆聽中（圖示被藏起來又沒動畫會變成空的紅圓）。
+- 開了「減少動態效果」的使用者：SpeechRecognition 路徑保留靜態麥克風，不要只靠動畫表示聆聽中（圖示被藏起來又沒動畫會變成空的紅圓）；iOS 錄音路徑保留停止方塊與進度環（進度環是資訊），只拿掉脈動光暈與音量條。
 
 ## 提示文字與畫面
 
 - **準備中／麥克風啟動中**：按下麥克風到真的開始收音之間（`"starting"`，兩條路徑都有）`#submitTooltip` 顯示單行「準備中」（`showVoicePreparingTooltip()`），進入 `"listening"` 時換成「聆聽中」，字一換就是「現在可以講了」的信號。等超過 `VOICE_STARTING_SLOW_MS`（750ms）還沒開始，才換成「麥克風啟動中」讓人知道為什麼比較久；暖啟動時只會看到「準備中」一閃。失敗、逾時、取消都經過 `resetVoiceUI()` → `hideVoiceTooltip()`，不會留著；權限視窗還沒按時會一直顯示到逾時或按完。
   - **純看實際等了多久，不預測冷暖**：沒有 API 能事先知道系統暖了沒（Permissions API 的 `prompt`／`granted` 也不能用，Chrome iOS 暖的時候照樣回報 `prompt`）。750ms 的門檻夾在 iPhone 實測的暖啟動（`getUserMedia` 約 0.4 秒以內）與冷啟動（約 1.2 秒以上）中間。我們自己的程式碼只佔不到 50ms，其餘全在 `getUserMedia` 內部（iOS 開麥克風），JS 動不了。
   - **不要在頁面載入時先偷開麥克風暖機、或用完不放開麥克風**：會在使用者沒操作時亮橘點、可能打斷正在播的音樂，Chrome 還會在載入時直接跳權限視窗。降噪與自動增益不要動（健身房很吵，可能影響辨識準確度）。
-- **聆聽中的畫面**：查詢鈕維持紅色，外圍兩圈脈衝環＋鈕內等化器短條取代麥克風圖示（`.voice-listening`，只在 `prefers-reduced-motion:no-preference` 時換成等化器）。`#submitTooltip`：桌面是「聆聽中・請說話」加「再點一下或停頓即可結束」兩行；iOS 只有「聆聽中」三個字、提示框縮到剛好包住文字（不顯示秒數，不讓使用者看到平台差異與實作）。
+- **聆聽中的畫面**：查詢鈕維持紅色，兩條路徑樣式不同、class 互斥（`refreshSubmitIcon()` 一次推導）：
+  - 桌面／Android（`.voice-listening`）：外圍兩圈脈衝環＋鈕內等化器短條取代麥克風圖示（只在 `prefers-reduced-motion:no-preference` 時換成等化器）。
+  - iOS 錄音（`.voice-recording`）：變成**停止鈕**——中間實心方塊、左右各三根音量條，外圍進度環從滿圈勻速縮到空，環的長度就是剩餘錄音時間；`aria-label` 是「停止錄音」。進度環是 `index.html` 的靜態 `<svg class="voice-ring">`，只在 `.voice-recording` 顯示（每次重新顯示動畫自然從頭跑）；動畫時間是 JS 設的 `--voice-max`（來自 `VOICE_RECORD_MAX_MS`，跟自動停止的計時器同一個常數，不要各寫各的），倒數全靠 CSS 動畫，不用 `setInterval`。`stroke-dasharray`／`dashoffset` 用實際圓周 282.743（2π×45），不用 `pathLength` 換算（iOS Safari 對 `<circle>` 沒驗證過）；改 `r` 要一起改 CSS 與 `index.html`。**音量條是模擬的起伏（`setRecordingVisuals()` 的 rAF 迴圈），不是真的音量**：用 `AudioContext`／`AnalyserNode` 接同一條 stream 會動到 iOS 的音訊 session，不要為了做成真的音量而冒險；代價是麥克風被靜音時音量條照樣會動。
+  - `#submitTooltip`：桌面是「聆聽中・請說話」加「再點一下或停頓即可結束」兩行；iOS 只有「聆聽中」三個字、提示框縮到剛好包住文字（不顯示秒數，不讓使用者看到平台差異與實作）。
 - processing 時查詢鈕換成跟「查詢中」同一個轉圈圈（`computeSubmitIconClass()` 決定，`aria-label`「辨識中」），辨識完直接送出查詢時 `.busy` 的轉圈圈無縫接上。
 
 ## 共用比對流程 `runVoiceProcessing(getTranscript)`
@@ -56,8 +59,8 @@
 
 ## iOS 錄音路徑
 
-- **流程**：點麥克風 → `"starting"` → `getUserMedia({audio:true})`（第一個 await，之前只有同步的狀態設定）→ `MediaRecorder`（`pickRecorderMimeType()` 優先 `audio/mp4`）→ `"listening"` → 再點一下或滿 `VOICE_RECORD_MAX_MS`（**7 秒**）→ `recorder.stop()` → `onstop` 放開麥克風（**每條 track 都要 `stop()`，狀態列橘點才會消失**）→ `"processing"` → `transcribeVoiceBlob()` 上傳 → 走 `runVoiceProcessing()`。沒有靜音自動停止（要自己再點一下，不然等滿 7 秒）。
-- 7 秒同時是成本與上傳量天花板（Worker 的 256KB 上限是照預設位元率估的）、也是沒再點時要等的時間，要放寬先看後台的 `too_large` 次數。若想進一步縮小上傳，可以替 `MediaRecorder` 設 `audioBitsPerSecond`（目前沒設），但會改變錄音品質，要用 iPhone 實機比對辨識準確度再決定。
+- **流程**：點麥克風 → `"starting"` → `getUserMedia({audio:true})`（第一個 await，之前只有同步的狀態設定）→ `MediaRecorder`（`pickRecorderMimeType()` 優先 `audio/mp4`）→ `"listening"` → 再點一下或滿 `VOICE_RECORD_MAX_MS`（**6 秒**）→ `recorder.stop()`（`stopRecorderSession()` 在這一刻設 `session.stopping` 並立刻 `refreshSubmitIcon()`，畫面馬上換成轉圈圈與「辨識中」，不等 `onstop`） → `onstop` 放開麥克風（**每條 track 都要 `stop()`，狀態列橘點才會消失**）→ `"processing"` → `transcribeVoiceBlob()` 上傳 → 走 `runVoiceProcessing()`。沒有靜音自動停止（要自己再點一下，不然等滿 6 秒；進度環讓使用者看得到還剩多久）。
+- 6 秒同時是成本與上傳量天花板（Worker 的 256KB 上限是照預設位元率估的）、也是沒再點時要等的時間，要放寬先看後台的 `too_large` 次數。若想進一步縮小上傳，可以替 `MediaRecorder` 設 `audioBitsPerSecond`（目前沒設），但會改變錄音品質，要用 iPhone 實機比對辨識準確度再決定。
 - `cancelRecorderSession()`（停錄音、放麥克風、清 `activeRecorderSession`）**由 `resetVoiceUI()` 第一行呼叫**，取消、切到背景、失敗、逾時、兜底 `.catch` 每個出口都一併收乾淨，呼叫端不用各自記得（漏一處麥克風就一直開著、橘點一直亮）。「這個 session 已被取消／結束」就是 `activeRecorderSession !== session`，不另存旗標，`onstop`／`onerror`／`getUserMedia` 晚到的結果都靠它判斷（等權限期間被取消，晚到的 stream 會立刻放開）。
 - 逾時：點下到拿到麥克風 `VOICE_RECORD_START_TIMEOUT_MS`（10 秒，共用 `handleVoiceTimeout()`）、上傳加轉錄 `VOICE_TRANSCRIBE_TIMEOUT_MS`（15 秒）。**讀回應內容（`res.json()`）也要在逾時保護裡**（abort 會中止它），不然回應標頭來了、body 卻一直讀不完時，狀態會一直停在「辨識中」。錄音開始時順便預熱 `getQueryToken()`，讓換發跟錄音重疊。
 
@@ -71,7 +74,7 @@
 - 用 `env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: base64, language: "zh", vad_filter: true, initial_prompt })`（直接用 Workers AI binding，`wrangler.toml` 的 `[ai] binding = "AI"`；音檔讀取與 base64 用 `Buffer`，`nodejs_compat` 已開）。`vad_filter` 讓純靜音回空字串。
 - **音檔只存在這次請求的記憶體，不寫 D1／KV、不進 log。** 海外爬蟲不放行（不在 `crawlers.js` 的唯讀白名單）。`wrangler dev` 本來就是 `--remote`，本機測試會消耗極少量正式帳號的 Workers AI 額度。
 - **`initial_prompt`**（`VOICE_PROMPT_PHRASE`：「以下是繁體中文的語音搜尋，內容是健身房的課程、老師和分店」）用繁體寫（Whisper 預設中文常輸出簡體，比對引擎詞彙全是繁體），**但刻意不放任何具體的分店／星期／課程**：Whisper 遇到太短、太吵的音訊常把提示語原句吐回來，而語音比對到完整條件會不經確認直接送出，提示語若是個有效查詢，被複誦就會讓使用者莫名其妙看到一組沒講過的結果。再保險一層：`stripPromptEcho()` 把回傳文字裡的整句提示語拿掉（純複誦變空字串，前端顯示「沒聽清楚」）。**調整提示語要用真人在 iPhone 上錄的音檔驗證**（桌面的語音合成偶爾有同音錯字，拼音容錯能接住）。
-- **成本**：whisper-large-v3-turbo 約 46.63 Neurons／音訊分鐘；每次最多 7 秒（約 5.4 Neurons），全站每日 2000 次的上限就是花費天花板。惡意上傳的最壞情況靠三道一起擋（token＋每 IP 每分鐘 10 次、256KB 大小上限、全站每日 2000 次）。超過內含額度依用量計費、不會停掉，可在 Dashboard 設用量通知。
+- **成本**：whisper-large-v3-turbo 約 46.63 Neurons／音訊分鐘；每次最多 6 秒（約 4.7 Neurons），全站每日 2000 次的上限就是花費天花板。惡意上傳的最壞情況靠三道一起擋（token＋每 IP 每分鐘 10 次、256KB 大小上限、全站每日 2000 次）。超過內含額度依用量計費、不會停掉，可在 Dashboard 設用量通知。
 - 沒有「每 IP 每天上限」：localStorage 版本擋不到直接打 Worker 的人，不是安全控制；伺服器端每 IP 每天約 200 次是備案，要先觀察 Workers AI 用量與 GA `start_voice_search`（`engine:recorder`）有沒有 IP 在刷。全站每日額度照常擋。
 
 ## 隱私

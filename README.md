@@ -17,7 +17,7 @@
 - **查課表**：依星期（含「今天」「明天」快捷）、時段（06–11 / 12–17 / 18–23）、分店（依縣市分區可展開收合、可搜尋、可整個縣市或分區全選，也能依目前位置篩選 1／3／5 公里內的分店）、教室（團體／飛輪）、課程、老師組合查詢。結果同頁顯示；固定班一週只列一筆，8～14 天後的代課逐筆列出並標警示；超過 250 筆會提示縮小條件；國定假日改用假日課表（縮課）的課，星期兩個字標成紅色（日期清單人工維護，見 `script.js` 的 `REDUCED_SCHEDULE_DATES`）。點結果裡的老師名字可直接用該老師重新查詢。
 - **記住你的選擇**：上次勾選的條件存在瀏覽器（`localStorage`），「清除記憶」可分別清除篩選記憶與我的最愛；「我的最愛」在查詢結果頁底下按愛心加入，可自訂名稱、圖示與顏色，一鍵套用並查詢；長按（桌機右鍵）最愛可編輯、刪除、調整順序。
 - **深色模式**：通知頁最下面可切換淺色／深色，預設淺色（不跟隨系統設定），選擇只記在瀏覽器。
-- **語音搜尋**：篩選頁沒勾任何條件時，查詢鈕變成麥克風，講一句話（例如「台北大安 週三晚上 瑜珈」）就會自動勾好條件並查詢。桌面與 Android 用瀏覽器內建語音辨識；iPhone／iPad 錄最長 7 秒音訊上傳，由 Cloudflare Workers AI 轉成文字（不儲存錄音）。分店、課程、老師、星期、時段、教室都用字串比對，加拼音同音字容錯。
+- **語音搜尋**：篩選頁沒勾任何條件時，查詢鈕變成麥克風，講一句話（例如「台北大安 週三晚上 瑜珈」）就會自動勾好條件並查詢。桌面與 Android 用瀏覽器內建語音辨識；iPhone／iPad 錄最長 6 秒音訊（有剩餘時間進度環，可隨時按停止）上傳，由 Cloudflare Workers AI 轉成文字（不儲存錄音）。分店、課程、老師、星期、時段、教室都用字串比對，加拼音同音字容錯。
 - **分享**：結果頁右下角的複製鈕點開，可複製結果文字、分享網址（篩選條件編碼在網址裡，分店用短代碼），或下載一張課表圖片（手機寬度、含標題，用 [html2canvas](https://html2canvas.hertzen.com/) 在前端產生，不經伺服器）。
 - **推播提醒（PWA）**：加到主畫面後，結果列會出現鈴鐺，可登記單次通知，課前 30／60／90 分鐘自選。
 - **通知頁**：已登記的提醒清單、查詢量趨勢與老師／課程／分店查詢排行（公開）、寫信給作者（轉發到 Teams）。
@@ -96,7 +96,7 @@
 | 打點 | `POST /trackAdEvent`（60）、`/trackAdEvents`（20）、`/trackSearchEvents`（20）、`/trackSearch`（60）、`/trackFavorite`（60） | 使用量統計，內容會驗證（見「防濫用機制」） |
 | 推播提醒 | `POST /registerReminder`、`/cancelReminder`、`GET /myReminders`（各 60） | 見「推播提醒」 |
 | 其他 | `POST /sendMessageToAuthor`（5） | 留言轉發到 Teams；另有全站每日 50 則上限（`MESSAGE_DAILY_LIMIT`），超過回 429 `message_daily_limit` |
-| 語音搜尋 | `POST /transcribeVoice`（10） | 只有 iOS／iPadOS 用：前端錄最長 7 秒音訊上傳，Worker 用 Workers AI（`AI` binding，Whisper）轉成文字回傳；要帶 `/issueToken` 的 token，音檔不儲存（上限 256KB，另有全站每日 2000 次的額度，超過回 429）。其他裝置用瀏覽器內建語音辨識，不經過這個端點 |
+| 語音搜尋 | `POST /transcribeVoice`（10） | 只有 iOS／iPadOS 用：前端錄最長 6 秒音訊上傳，Worker 用 Workers AI（`AI` binding，Whisper）轉成文字回傳；要帶 `/issueToken` 的 token，音檔不儲存（上限 256KB，另有全站每日 2000 次的額度，超過回 429）。其他裝置用瀏覽器內建語音辨識，不經過這個端點 |
 | 後台 | `POST /verifyAdminToken`（10）、`POST /adminLogout`（10）、`GET /adStats`、`/favoriteStats`、`/reminderStats`、`/voiceStats`、`/queryAccessStats`（各 30）、`GET /scrapeManual`、`POST /scanNewBranches`、`/cleanupStaleBranches`、`/rollupAnalyticsManual`（各 5） | 除登入外都要帶 session token；`/scrapeManual` 以串流回傳進度 |
 
 ## 🗄️ 資料表總覽
