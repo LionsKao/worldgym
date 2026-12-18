@@ -1948,27 +1948,64 @@ function micEligible(hasAny){
 // （或已經按下麥克風、等待中／收音中）是麥克風；其餘是放大鏡。查詢送出中（.busy）的轉圈圈由
 // runSearchAndShowResults 自己設定（refreshSubmitIcon 遇到 .busy 直接 return），不經過這裡。
 // mic 由呼叫端算好傳進來（refreshSubmitIcon() 已經算過一次，這裡不用重算一次 micEligible()）。
-function computeSubmitIconClass(mic){
+function computeSubmitIconClass(mic, recognizing){
   if (xmasActive) return "fa-solid fa-tree";
   // 語音辨識／比對中（iOS 要上傳雲端轉文字，會有一兩秒）：轉圈圈，跟查詢中同一個圖示，
   // 之後直接送出查詢時 .busy 的轉圈圈會無縫接上，使用者看到的是「麥克風 → 聆聽動畫 → 轉圈圈」。
   // fa-spin 在使用者開了「減少動態效果」時 Font Awesome 自己會停掉動畫，不用另外處理。
-  if (voiceRecognitionState === "processing") return "fa-solid fa-spinner fa-spin";
+  if (recognizing) return "fa-solid fa-spinner fa-spin";
   if (mic) return "fa-solid fa-microphone";
   return "fa-solid fa-magnifying-glass";
+}
+// 錄音中的視覺（iOS 錄音路徑）：進度環是 index.html 裡的靜態 SVG，只有 .voice-recording 時顯示，
+// 每次重新顯示 CSS 動畫自然從頭跑；動畫時間用 --voice-max 傳給 CSS，來源是 VOICE_RECORD_MAX_MS（跟自動停止的計時器同一個常數）。
+// 倒數靠 CSS 動畫，不要用 setInterval 逐秒更新。
+// 音量條是模擬的起伏（整體像說話一樣忽大忽小、偶爾停頓，每根各自起伏），不是真的音量：
+// 用 AudioContext／AnalyserNode 接同一條 stream 會動到 iOS 的音訊 session，這個平台在這裡踩過很多次坑，不值得冒險。
+let recordingBarsRaf = 0;
+function setRecordingVisuals(submitBtn, on){
+  const was = submitBtn.classList.contains("voice-recording");
+  submitBtn.classList.toggle("voice-recording", on);
+  if (was === on) return;
+  cancelAnimationFrame(recordingBarsRaf);
+  const bars = [...submitBtn.querySelectorAll(".voice-bars span")];
+  bars.forEach((bar) => { bar.style.transform = ""; });
+  if (!on) return;
+  submitBtn.style.setProperty("--voice-max", VOICE_RECORD_MAX_MS + "ms");
+  if (prefersReducedMotion()) return; // 減少動態效果：音量條不播（CSS 也把它藏起來）
+  let env = 0, envTarget = 0.6, envNext = 0;
+  const level = bars.map(() => 0), target = bars.map(() => Math.random()), next = bars.map(() => 0);
+  const tick = (t) => {
+    if (t > envNext){ envTarget = Math.random() < 0.22 ? 0.06 : 0.3 + Math.random() * 0.7; envNext = t + 90 + Math.random() * 230; }
+    env += (envTarget - env) * (envTarget > env ? 0.38 : 0.12); // 起音快、收音慢
+    bars.forEach((bar, i) => {
+      if (t > next[i]){ target[i] = Math.random(); next[i] = t + 60 + Math.random() * 120; }
+      level[i] += (target[i] - level[i]) * 0.3;
+      bar.style.transform = "scaleY(" + (0.15 + 0.85 * Math.min(1, env * (0.35 + 0.8 * level[i]))).toFixed(3) + ")";
+    });
+    recordingBarsRaf = requestAnimationFrame(tick);
+  };
+  recordingBarsRaf = requestAnimationFrame(tick);
 }
 function refreshSubmitIcon({ valid, hasAny } = {}){
   const submitBtn = document.getElementById("scheduleSubmitBtn");
   if (submitBtn.classList.contains("busy")) return; // 查詢中的樣式交給 runSearchAndShowResults 自己管
   const mic = voiceRecognitionState !== "idle" || micEligible(hasAny);
+  // 狀態在這裡一次推導：iOS 錄音路徑聆聽中（recording）是停止鈕＋進度環；SpeechRecognition 路徑聆聽中（listening）是脈動環；
+  // 已按停止、等錄音收尾（stopping）跟辨識中（processing）一樣是轉圈圈。recording 與 listening 互斥。
+  const session = activeRecorderSession;
+  const stopping = !!session?.stopping;
+  const recognizing = voiceRecognitionState === "processing" || stopping;
+  const inVoice = voiceRecognitionState === "listening" && !stopping;
   submitBtn.classList.toggle("coral-btn", mic);
-  submitBtn.classList.toggle("voice-listening", voiceRecognitionState === "listening");
+  submitBtn.classList.toggle("voice-listening", inVoice && !session);
+  setRecordingVisuals(submitBtn, inVoice && !!session);
   if (mic) submitBtn.classList.remove("gray-btn");
   else if (!(valid ?? isSearchValid())) submitBtn.classList.add("gray-btn");
-  submitBtn.querySelector("i").className = computeSubmitIconClass(mic);
+  submitBtn.querySelector("i").className = computeSubmitIconClass(mic, recognizing);
   submitBtn.setAttribute("aria-label", !mic ? "查詢課表"
-    : voiceRecognitionState === "listening" ? "聆聽中，再次點擊結束"
-    : voiceRecognitionState === "processing" ? "辨識中"
+    : recognizing ? "辨識中"
+    : inVoice ? (session ? "停止錄音" : "聆聽中，再次點擊結束")
     : "語音搜尋課表");
 }
 
@@ -1990,11 +2027,11 @@ let activeRecognition = null;
 let voiceTimeoutTimer = null;
 let voiceAudioStartTimer = null;
 const VOICE_RECOGNITION_TIMEOUT_MS = 6000;
-// iOS 錄音路徑（useRecorderVoice）：一次最長錄 7 秒（太短會把講兩個條件的一句話無聲截斷——一句話約 3～4 秒、再扣掉開口前的停頓；
+// iOS 錄音路徑（useRecorderVoice）：一次最長錄 6 秒（太短會把講兩個條件的一句話無聲截斷——一句話約 3～4 秒、再扣掉開口前的停頓；
 // 太長則逼近 Worker 的 256KB 上傳上限；它同時是成本與上傳量的天花板，也是沒再點一下時要等的時間）；
 // 點下麥克風到真的拿到麥克風（getUserMedia 回來，中間可能卡在權限視窗）最多等 10 秒，比錄音上限寬，因為第一次要讓人看懂並按下權限視窗；
 // 上傳＋轉錄最多等 15 秒。三個時間都是起始值，沒有精確測試依據。
-const VOICE_RECORD_MAX_MS = 7000;
+const VOICE_RECORD_MAX_MS = 6000;
 const VOICE_RECORD_START_TIMEOUT_MS = 10000;
 const VOICE_TRANSCRIBE_TIMEOUT_MS = 15000;
 const VOICE_ENGINE_LOAD_TIMEOUT_MS = 10000; // 拿到文字後等 voice-search.js 載入的上限（它在點麥克風時就開始平行載入）
@@ -2246,6 +2283,8 @@ function releaseRecorderStream(session){
 }
 function stopRecorderSession(session){
   if (session.recorder?.state === "recording"){
+    session.stopping = true;
+    if (session === activeRecorderSession) refreshSubmitIcon(); // 手動或到時停止的那一刻就更新畫面，不等 onstop
     try{ session.recorder.stop(); } catch(e){ console.error(e); }
   }
 }
@@ -2325,7 +2364,7 @@ async function startRecorderVoiceSearch(){
   voiceTimeoutTimer = setTimeout(() => stopRecorderSession(session), VOICE_RECORD_MAX_MS);
   voiceRecognitionState = "listening";
   // 只顯示「聆聽中」、不加任何說明，提示框也縮到剛好包住文字：iOS 的實作差異
-  // （錄音上傳、7 秒上限、平台 bug）不用讓使用者知道，這個網站靠圖示就看得懂怎麼操作。
+  // （錄音上傳、6 秒上限、平台 bug）不用讓使用者知道，這個網站靠圖示就看得懂怎麼操作。
   showVoiceTooltip(true);
   refreshSubmitIcon();
   trackEvent("start_voice_search", { engine: "recorder" });

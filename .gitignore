@@ -25,3 +25,6 @@ Thumbs.db
 .claude/scheduled_tasks.lock
 CLAUDE.local.md
 unused/
+
+# 本機 mockup（不進版控、不公開）
+mockups/
