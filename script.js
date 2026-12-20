@@ -3233,6 +3233,43 @@ function fadeInView(el){
   void el.offsetHeight; // 強制 reflow，讓 opacity:0 先套用再拿掉 class 觸發 transition
   el.classList.remove("view-fade-in");
 }
+// 留言區：平常只有信封加一顆筆形鈕，點了橫向展開成輸入框（做法同老師搜尋）。收合不清空草稿（筆形鈕會多一個紅點提示），離開留言頁才清。
+const mailWrap = document.getElementById("mailWrap");
+const mailToggleBtn = document.getElementById("mailToggleBtn");
+const mailClearBtn = document.getElementById("mailClearBtn");
+const mailInput = document.getElementById("mailContent");
+function syncMailState(){
+  const open = mailWrap.classList.contains("open");
+  mailToggleBtn.classList.toggle("has-draft", !open && mailInput.value.trim() !== "");
+  mailClearBtn.setAttribute("aria-label", mailInput.value === "" ? "收合留言" : "清除留言"); // 沒字時 × 的作用是收合
+}
+function setMailOpen(open){
+  if (mailWrap.classList.contains("open") === open) return;
+  mailWrap.classList.toggle("open", open);
+  mailToggleBtn.setAttribute("aria-expanded", String(open));
+  syncMailState();
+}
+mailToggleBtn.addEventListener("click", () => {
+  setMailOpen(true);
+  mailInput.focus(); // 同一個點擊手勢內 focus，iOS 才會叫出鍵盤
+});
+mailClearBtn.addEventListener("click", () => {
+  if (mailInput.value === ""){
+    setMailOpen(false);
+    mailToggleBtn.focus();
+    return;
+  }
+  mailInput.value = "";
+  syncMailState();
+  mailInput.focus();
+});
+mailInput.addEventListener("input", syncMailState);
+mailInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.isComposing) return;
+  e.preventDefault();
+  setMailOpen(false);
+  mailToggleBtn.focus();
+});
 function showMailView(){
   trackEvent("open_reminder_list", {});
   setHidden(["mainFormSheet", "favoriteSheet"], true);
@@ -3242,6 +3279,7 @@ function showMailView(){
   document.getElementById("mailContent").disabled = false;
   setHidden(["mailSentOverlay"], true);
   document.getElementById("mailSendBtn").disabled = false;
+  setMailOpen(false);
   renderReminderList();
   window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
@@ -3251,6 +3289,8 @@ function showFilterView(){
   document.getElementById("mailContent").disabled = false;
   setHidden(["mailSentOverlay"], true);
   document.getElementById("mailSendBtn").disabled = false;
+  setMailOpen(false);
+  syncMailState();
   // reorderFilterGrids() 用 appendChild 重排分店／課程／老師 grid 裡寬度不一的 pill（flex-wrap），
   // 排序結果會改變換行位置、進而改變 grid 高度；一定要趁 mainFormSheet 還是 display:none
   // 時排完，翻牌後才不會又造成一次 Cloudflare Web Analytics 抓到的 #mainFormSheet CLS。

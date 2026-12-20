@@ -71,7 +71,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
 <script src="theme-init.js?v=3"></script>
 <link rel="stylesheet" href="fa-icons.css?v=1">
-<link rel="stylesheet" href="style.css?v=172">
+<link rel="stylesheet" href="style.css?v=175">
 <style>#loadingOverlay{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--paper,#fff);z-index:9999;}</style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8513ca23d1fc42f2af05b18ff29c709d"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
@@ -426,15 +426,15 @@
   </div>
 
   <div id="mailView" class="sheet hidden">
-    <div class="section-head">
+    <div class="section-head mail-head" style="--accent:var(--coral)">
       <span class="section-tag" role="img" aria-label="留言" style="--accent:var(--coral)"><i class="fa-solid fa-fw fa-envelope"></i></span>
-    </div>
-    <div class="mail-textarea-wrap">
-      <textarea id="mailContent" class="mail-textarea" maxlength="500" placeholder="使用語音功能有遇到什麼問題嗎？請留言告訴我～"></textarea>
-      <div class="mail-sent-overlay hidden" id="mailSentOverlay">意見已送出</div>
-    </div>
-    <div class="modal-actions" style="margin-top:14px;">
-      <button type="button" class="modal-btn modal-btn-confirm" id="mailSendBtn" aria-label="送出"><i class="fa-solid fa-paper-plane"></i></button>
+      <div class="search-wrap mail-wrap" id="mailWrap">
+        <button type="button" class="search-toggle" id="mailToggleBtn" aria-label="寫留言" aria-expanded="false" aria-controls="mailContent"><i class="fa-solid fa-pen"></i></button>
+        <textarea id="mailContent" class="mail-textarea" rows="1" maxlength="500" aria-label="留言內容" placeholder="請留言告訴我～"></textarea>
+        <button type="button" class="search-clear" id="mailClearBtn" aria-label="收合留言">&times;</button>
+        <div class="mail-sent-overlay hidden" id="mailSentOverlay">意見已送出</div>
+      </div>
+      <button type="button" class="modal-btn modal-btn-confirm mail-send" id="mailSendBtn" aria-label="送出"><i class="fa-solid fa-paper-plane"></i></button>
     </div>
   </div>
 
@@ -664,6 +664,6 @@
 
 <script src="load-guard.js?v=1" defer></script>
 <script src="common.js?v=18" defer></script>
-<script src="script.js?v=286" defer></script>
+<script src="script.js?v=287" defer></script>
 </body>
 </html>
