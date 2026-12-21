@@ -308,12 +308,12 @@ function niceAxisMax(values){
 
 function monthTickLabel(d){
   const parts = d.month.split("-");
-  // 每日資料（YYYY-MM-DD，後台語音面板）只顯示「月/日」；月度資料（YYYY-MM）維持上下兩行「年／月」。
+  // 每日資料（YYYY-MM-DD，首頁語音報表）只顯示「月/日」；月度資料（YYYY-MM）維持上下兩行「年／月」。
   if (parts.length === 3) return [`${parts[1]}/${parts[2]}`];
   return [parts[0], parts[1]];
 }
 
-// 月度折線圖工廠：data 是 [{ month: "YYYY-MM", ...數值欄位 }]（後台語音面板傳每日資料，month 放 "YYYY-MM-DD"），series 是 [{ key, label, color }]（一或兩條）。
+// 月度折線圖工廠：data 是 [{ month: "YYYY-MM", ...數值欄位 }]（首頁語音報表傳每日資料，month 放 "YYYY-MM-DD"），series 是 [{ key, label, color }]（一或兩條）。
 // 兩條線時用左右各自獨立的座標軸（yA、yB），避免量級差太大時其中一條線貼著 0 看不出變化；
 // ticks.count 固定成一樣的格線數，讓左右座標的刻度對齊同一條水平格線。
 // aspectRatio 有給就固定寬高比；不給就撐滿容器（高度由 CSS 的 min-height 決定，才不會動態改高度造成 CLS）。
@@ -321,7 +321,11 @@ function createLineChart(canvas, { data, series, ariaLabel, aspectRatio }){
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", ariaLabel);
   const axisIds = LINE_CHART_AXIS_IDS;
-  const scales = { x: { grid: { display: false }, ticks: { color: () => chartTheme().sub, font: { size: 9 } } } };
+  // 每日資料（YYYY-MM-DD，30 天）標籤太密會斜著擠成一團：不旋轉、只顯示約每 5 天一個（最左與最右一定顯示）；月度資料維持每月一個。
+  const daily = data.length > 12 && data[0]?.month.length === 10;
+  const xTicks = { color: () => chartTheme().sub, font: { size: 9 } };
+  if (daily) Object.assign(xTicks, { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 7, includeBounds: true });
+  const scales = { x: { grid: { display: false }, ticks: xTicks } };
   series.forEach((s, i) => {
     scales[axisIds[i]] = {
       position: i === 0 ? "left" : "right", beginAtZero: true, max: niceAxisMax(data.map((d) => d[s.key])),

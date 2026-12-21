@@ -733,7 +733,7 @@ const VOICE_MAX_TEXT_LENGTH = 200;
 // 超過回 429，前端會顯示「操作太頻繁」，使用者仍可手動查詢。計數用 takeKvQuota（非原子、爆量時可能少算），
 // 所以這是「大致的」上限、不是硬性保證；要硬上限得改用原子計數（D1）或 AI Gateway，目前流量不值得。
 const VOICE_DAILY_LIMIT = 2000;
-const VOICE_STATS_DAYS = 30; // 後台「語音」面板顯示近幾天（GET /voiceStats）
+const VOICE_STATS_DAYS = 30; // 首頁「語音」報表顯示近幾天（GET /publicVoiceStats）
 // 提示語氣：Whisper 預設中文常輸出簡體，這句用繁體寫，把輸出往繁體拉。
 // **刻意不放任何具體的分店／星期／課程**：Whisper 遇到太短、太吵或聽不清的音訊時，常會把提示語原句吐回來，
 // 而語音搜尋比對到完整條件就會「不經確認直接送出查詢」——提示語若是一個有效查詢，使用者就會莫名其妙看到一組沒講過的結果。
@@ -991,34 +991,38 @@ const ROUTES = {
 
   "GET /queryAccessStats": { limit: 30, admin: true, handler: handleQueryAccessStats },
 
-  // admin.html 最愛統計面板：totalAdders 讀 favorite_client_seen（即時維護，不受清理影響，
-  // 永遠是正確的全時間去重人數）；月度趨勢一樣是「彙總 UNION 明細」合併查詢。
-  "GET /favoriteStats": {
-    limit: 30, admin: true,
-    handler: async ({ env, origin }) => json(await favoriteStatsCombined(env.DB), 200, origin),
+  // 首頁「三個點」頁面的最愛／提醒／語音報表：只回傳彙總數字與趨勢，不含個資，所以不驗證 token，
+  // 一律走 cachedStats（isolate 內 5 分鐘）＋jsonCached（邊緣快取，見 functions/api/[[path]].js）。
+  // 最愛：totalAdders 讀 favorite_client_seen（即時維護，不受清理影響，永遠是正確的全時間去重人數）；
+  // 月度趨勢一樣是「彙總 UNION 明細」合併查詢。
+  "GET /publicFavoriteStats": {
+    limit: 30,
+    handler: async ({ env, origin }) => jsonCached(await cachedStats("favoriteStats", () => favoriteStatsCombined(env.DB)), 200, origin, PUBLIC_STATS_CACHE_SECONDS),
   },
 
-  // admin.html 提醒功能統計面板：單純看每個月「登記提醒」被觸發幾次，評估這個功能有沒有人在用，
-  // 不分辨是不是同一人、不追蹤取消（見 reminders.js 的 trackReminderAdd）。
-  // 舊月份的明細會被每月排程搬進 reminder_add_monthly（見 analytics.js），這裡一律用
-  // 「彙總 UNION 明細」的合併查詢，讀起來完全無感。
-  "GET /reminderStats": {
-    limit: 30, admin: true,
-    handler: async ({ env, origin }) => json(await reminderStatsCombined(env.DB), 200, origin),
+  // 提醒：單純看每個月「登記提醒」被觸發幾次，評估這個功能有沒有人在用，不分辨是不是同一人、不追蹤取消
+  // （見 reminders.js 的 trackReminderAdd）。舊月份的明細會被每月排程搬進 reminder_add_monthly（見 analytics.js），
+  // 這裡一律用「彙總 UNION 明細」的合併查詢，讀起來完全無感。
+  "GET /publicReminderStats": {
+    limit: 30,
+    handler: async ({ env, origin }) => jsonCached(await cachedStats("reminderStats", () => reminderStatsCombined(env.DB)), 200, origin, PUBLIC_STATS_CACHE_SECONDS),
   },
 
-  // admin.html「語音」面板：近 30 天（含今天）的每日計數，原樣回傳 voice_daily 的列，加總、補 0 的日期、
-  // 成功率與平均值都交給前端算（資料量只有 30 天 × 幾種結果，很小）。只涵蓋 /transcribeVoice 實際收到的請求，
-  // 也就是只有 iOS／iPadOS；桌面與 Android 的原生辨識不經過 Worker，看不到（那邊看 GA）。
-  "GET /voiceStats": {
-    limit: 30, admin: true,
+  // 語音：近 30 天（含今天）的每日計數，原樣回傳 voice_daily 的列，加總、補 0 的日期、成功率與平均值都交給前端算
+  // （資料量只有 30 天 × 幾種結果，很小）。只涵蓋 /transcribeVoice 實際收到的請求，也就是只有 iOS／iPadOS；
+  // 桌面與 Android 的原生辨識不經過 Worker，看不到（那邊看 GA）。含每日上限與出錯次數，這是刻意公開的。
+  "GET /publicVoiceStats": {
+    limit: 30,
     handler: async ({ env, origin }) => {
-      const today = todayIsoTaipei();
-      const since = addDaysIso(today, -(VOICE_STATS_DAYS - 1));
-      const { results } = await env.DB.prepare(
-        "SELECT day, outcome, cnt, bytes_sum AS bytesSum, ms_sum AS msSum FROM voice_daily WHERE day >= ? ORDER BY day"
-      ).bind(since).all();
-      return json({ today, days: VOICE_STATS_DAYS, dailyLimit: VOICE_DAILY_LIMIT, rows: results }, 200, origin);
+      const data = await cachedStats("voiceStats", async () => {
+        const today = todayIsoTaipei();
+        const since = addDaysIso(today, -(VOICE_STATS_DAYS - 1));
+        const { results } = await env.DB.prepare(
+          "SELECT day, outcome, cnt, bytes_sum AS bytesSum, ms_sum AS msSum FROM voice_daily WHERE day >= ? ORDER BY day"
+        ).bind(since).all();
+        return { today, days: VOICE_STATS_DAYS, dailyLimit: VOICE_DAILY_LIMIT, rows: results };
+      });
+      return jsonCached(data, 200, origin, PUBLIC_STATS_CACHE_SECONDS);
     },
   },
 

@@ -5,7 +5,7 @@
 // 唯讀公開 GET 端點額外接上 Pages 的 caches.default 邊緣共用快取（不同使用者共用），其餘請求一律原樣透傳。
 import { isRequestAllowed } from "../../worker/src/crawlers.js";
 
-const NO_QUERY_CACHE_PATHS = new Set(["/filterOptions", "/ads", "/publicSearchStats"]);
+const NO_QUERY_CACHE_PATHS = new Set(["/filterOptions", "/ads", "/publicSearchStats", "/publicFavoriteStats", "/publicReminderStats", "/publicVoiceStats"]);
 const YEAR_MONTH_CACHE_PATHS = new Set(["/publicTeacherStats", "/publicCourseStats", "/publicBranchStats"]);
 
 function buildEdgeCacheKey(url, workerPath) {

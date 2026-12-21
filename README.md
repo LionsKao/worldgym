@@ -20,8 +20,8 @@
 - **語音搜尋**：篩選頁沒勾任何條件時，查詢鈕變成麥克風，講一句話（例如「台北大安 週三晚上 瑜珈」）就會自動勾好條件並查詢。桌面與 Android 用瀏覽器內建語音辨識；iPhone／iPad 錄最長 6 秒音訊（有剩餘時間進度環，可隨時按停止）上傳，由 Cloudflare Workers AI 轉成文字（不儲存錄音）。分店、課程、老師、星期、時段、教室都用字串比對，加拼音同音字容錯。
 - **分享**：結果頁右下角的複製鈕點開，可複製結果文字、分享網址（篩選條件編碼在網址裡，分店用短代碼），或下載一張課表圖片（手機寬度、含標題，用 [html2canvas](https://html2canvas.hertzen.com/) 在前端產生，不經伺服器）。
 - **推播提醒（PWA）**：加到主畫面後，結果列會出現鈴鐺，可登記單次通知，課前 30／60／90 分鐘自選。
-- **通知頁**：已登記的提醒清單、查詢量趨勢與老師／課程／分店查詢排行（公開）、寫信給作者（轉發到 Teams）。
-- **後台**（`/admin`）：廣告、最愛、提醒、語音的使用量報表、IP 存取紀錄、手動重抓課表。
+- **通知頁**：已登記的提醒清單與提醒登記趨勢、查詢量趨勢與老師／課程／分店查詢排行、最愛與語音使用報表（全部公開）、寫信給作者（轉發到 Teams）。
+- **後台**（`/admin`）：廣告使用量報表、IP 存取紀錄、手動重抓課表。
 - **對搜尋引擎與 AI 友善**：單一分店網址會在伺服器端注入該分店課表，並提供動態 sitemap 與 llms.txt（見下方「SEO／GEO（AI 搜尋）與爬蟲」）。
 - 前端另外埋了 GA4 事件（篩選、查詢、登記／取消提醒等），事件清單見 [`GA_EVENTS.md`](GA_EVENTS.md)。
 
@@ -92,12 +92,12 @@
 | 類別 | 端點 | 說明 |
 | --- | --- | --- |
 | 查詢 | `GET /issueToken`（10）、`POST /queryClasses`（20）、`GET /filterOptions`（60） | 課表查詢與篩選選項，見「防濫用機制」 |
-| 公開讀取 | `GET /ads`（60）、`GET /publicSearchStats`、`/publicTeacherStats`、`/publicCourseStats`、`/publicBranchStats`（各 30） | 廣告與首頁公開排行 |
+| 公開讀取 | `GET /ads`（60）、`GET /publicSearchStats`、`/publicTeacherStats`、`/publicCourseStats`、`/publicBranchStats`、`/publicFavoriteStats`、`/publicReminderStats`、`/publicVoiceStats`（各 30） | 廣告與首頁公開排行、最愛／提醒／語音報表 |
 | 打點 | `POST /trackAdEvent`（60）、`/trackAdEvents`（20）、`/trackSearchEvents`（20）、`/trackSearch`（60）、`/trackFavorite`（60） | 使用量統計，內容會驗證（見「防濫用機制」） |
 | 推播提醒 | `POST /registerReminder`、`/cancelReminder`、`GET /myReminders`（各 60） | 見「推播提醒」 |
 | 其他 | `POST /sendMessageToAuthor`（5） | 留言轉發到 Teams；另有全站每日 50 則上限（`MESSAGE_DAILY_LIMIT`），超過回 429 `message_daily_limit` |
 | 語音搜尋 | `POST /transcribeVoice`（10） | 只有 iOS／iPadOS 用：前端錄最長 6 秒音訊上傳，Worker 用 Workers AI（`AI` binding，Whisper）轉成文字回傳；要帶 `/issueToken` 的 token，音檔不儲存（上限 256KB，另有全站每日 2000 次的額度，超過回 429）。其他裝置用瀏覽器內建語音辨識，不經過這個端點 |
-| 後台 | `POST /verifyAdminToken`（10）、`POST /adminLogout`（10）、`GET /adStats`、`/favoriteStats`、`/reminderStats`、`/voiceStats`、`/queryAccessStats`（各 30）、`GET /scrapeManual`、`POST /scanNewBranches`、`/cleanupStaleBranches`、`/rollupAnalyticsManual`（各 5） | 除登入外都要帶 session token；`/scrapeManual` 以串流回傳進度 |
+| 後台 | `POST /verifyAdminToken`（10）、`POST /adminLogout`（10）、`GET /adStats`、`/queryAccessStats`（各 30）、`GET /scrapeManual`、`POST /scanNewBranches`、`/cleanupStaleBranches`、`/rollupAnalyticsManual`（各 5） | 除登入外都要帶 session token；`/scrapeManual` 以串流回傳進度 |
 
 ## 🗄️ 資料表總覽
 
@@ -167,14 +167,11 @@ npx wrangler d1 execute worldgym-schedule --remote --command="UPDATE ads SET ena
 
 ## 📊 後台報表與操作
 
-登入後有下列報表面板與一張存取紀錄表：
+登入後有廣告報表面板與一張存取紀錄表（最愛、提醒、語音三份報表在首頁，見下一節）：
 
 | 面板 | 資料來源 | 內容 |
 | --- | --- | --- |
 | 廣告 | `ad_events` / `ad_monthly` | 每則廣告（或全部加總）近 12 個月的曝光／點擊折線圖，可翻頁切換月份視窗 |
-| 最愛 | `favorite_events` / `favorite_monthly` / `favorite_client_seen` | 累積建立人數（全時間去重）、累積使用次數，近 12 個月折線圖 |
-| 提醒 | `reminder_add_events` / `reminder_add_monthly` | 累積登記次數，近 12 個月折線圖（沒紀錄的月份補 0），用來評估功能有沒有人用 |
-| 語音 | `voice_daily` | 今日／近 7 天請求數、成功率、平均音檔大小與耗時、今日額度（N／2000），近 30 天每日折線圖與依結果分類的表格；只涵蓋 iPhone／iPad 的錄音上傳 |
 | 存取紀錄 | `query_access_log` | 依 IP 分組列出 `/issueToken`、`/queryClasses` 的次數與被限流次數，可切換 7／14／30 天；請求間隔過於規律的 IP 會標色 |
 
 折線圖用 [Chart.js](https://www.chartjs.org/)（`vendor/chart.umd.min.js`），共用的 `createLineChart()` 在 `common.js`。另有一個終端機面板：「重抓全部分店」（需二次確認，進度即時串流顯示）、「清除已停用分店的舊資料」，以及 Cloudflare 資料庫、Google Analytics、Cloudflare Web Analytics 的快速連結。
@@ -186,6 +183,8 @@ npx wrangler d1 execute worldgym-schedule --remote --command="UPDATE ads SET ena
 ## 🏆 首頁公開排行報表
 
 老師／課程／分店的查詢次數排行放在**首頁**（「通知」分頁下方），不需登入，因為這些名字本來就是課表上的公開資訊，只回傳聚合次數、不含個資。端點是 `/publicTeacherStats`、`/publicCourseStats`、`/publicBranchStats`。
+
+同一頁還有最愛（累積建立人數與使用次數、近 12 個月折線圖）、提醒（累積登記次數、近 12 個月折線圖，併在提醒清單下面）、語音（今日／近 7 天請求、成功率、平均音檔與耗時、今日額度、近 30 天折線圖與依結果分類的表格，只涵蓋 iPhone／iPad）三份報表，端點是 `/publicFavoriteStats`、`/publicReminderStats`、`/publicVoiceStats`，同樣公開、5 分鐘快取；語音的今日額度與出錯次數是刻意公開的。
 
 - 前端用 `script.js` 的 `setupPublicRankingStats()` 畫三張長條圖（Chart.js），區塊進入畫面才載入。分店與課程固定顯示前 10 名，老師顯示後端回傳的前 15 名；名次上限由 `worker/src/index.js` 的 `rankingHandler` 的 `limit` 決定，調整不需要資料搬移。
 - 年／月選單是自製的 `.custom-select` 元件（`enhanceCustomSelect()`），後台的篩選下拉共用同一套。

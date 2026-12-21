@@ -1,6 +1,6 @@
 # 語音搜尋
 
-> CLAUDE.md 只留摘要與地雷；這份是現行完整設計。改語音相關程式（`script.js` 的語音區塊、`voice-search.js`、`/transcribeVoice`、後台語音面板）之前先讀。對所有人開放，沒有開關、沒有偏好設定。
+> CLAUDE.md 只留摘要與地雷；這份是現行完整設計。改語音相關程式（`script.js` 的語音區塊、`voice-search.js`、`/transcribeVoice`、首頁語音報表）之前先讀。對所有人開放，沒有開關、沒有偏好設定。
 
 ## 入口
 
@@ -81,13 +81,13 @@
 
 `index.html` 的 `#privacyModal` 寫了「iPhone／iPad 語音搜尋會送至 Cloudflare AI 轉文字且不保存錄音，其餘裝置交由瀏覽器內建語音服務處理。」這句是「語音會離開使用者裝置」的揭露，不是操作說明，不要為了精簡整句刪掉；**改變音檔處理方式（例如開始留存）時要同步改這句。**
 
-## 後台「語音」面板
+## 首頁「語音」報表
 
-`admin.html`、`admin.js` 的 `loadVoiceStats()`／`renderVoiceStats()` 讀 `GET /voiceStats`（`admin: true`，回近 30 天 `voice_daily` 的原始列，加總、補 0 的日期、成功率、平均值都在前端算）。
+`script.js` 的語音 render（`setupPublicTrendCard` 那組）讀 `GET /publicVoiceStats`（公開、5 分鐘快取，回近 30 天 `voice_daily` 的原始列，加總、補 0 的日期、成功率、平均值都在前端算）。放在三個點頁面老師排行下面，後台沒有這份報表。
 
-- 顯示今日／近 7 天請求數、近 7 天成功率、平均音檔大小與耗時（近 30 天，只算真的送進 Workers AI 的 `ok`／`empty`／`ai_error`）、今日額度（這三種就是計入額度的）、近 30 天每日折線圖、依結果分類的表格；「語音」標籤本身是連到 Cloudflare Workers AI 用量頁的連結（`#voiceUsageLink`，實際花費以那一頁為準，Worker 量不到秒數）。面板底部沒有說明文字。
+- 顯示今日／近 7 天請求數、近 7 天成功率、平均音檔大小與耗時（近 30 天，只算真的送進 Workers AI 的 `ok`／`empty`／`ai_error`）、今日額度（這三種就是計入額度的）、近 30 天每日折線圖、依結果分類的表格。標題只有圖示、沒有連結（Workers AI 的實際花費要到 Cloudflare 後台看，Worker 量不到秒數）。**今日額度與出錯次數是刻意公開的**，別人看得到每日上限。
 - `recordVoiceOutcome()` 在 `handleTranscribeVoice` 各出口寫一筆：`ok`／`empty`／`ai_error`／`too_large`（有與沒有 `Content-Length` 兩種都記，後者位元組記 0）／`too_small`／`daily_limit`；token 錯誤（401）、格式不對（415）、每 IP 限流在進 handler 前就被擋，不計入（不記每 IP 的呼叫；要看的話在 `ROUTES` 加 `logAccess: true`）。
-- 寫入放 `ctx.waitUntil` 且整段 try/catch，**D1 寫入失敗只記 log、絕不影響轉錄結果**。`voice_daily` 由 `migrations/022_voice_daily.sql` 建立。`common.js` 的 `monthTickLabel` 也認 `"YYYY-MM-DD"`（只顯示「月/日」）給每日折線圖用。
+- 寫入放 `ctx.waitUntil` 且整段 try/catch，**D1 寫入失敗只記 log、絕不影響轉錄結果**。`voice_daily` 由 `migrations/022_voice_daily.sql` 建立。`common.js` 的 `monthTickLabel` 也認 `"YYYY-MM-DD"`（只顯示「月/日」）給每日折線圖用；`createLineChart()` 遇到每日資料（超過 12 筆且日期格式）時 x 軸不旋轉、`maxTicksLimit:7` 抽樣，30 天才不會擠成一團。
 - **只涵蓋 iOS／iPadOS**；桌面與 Android 的原生辨識不經過 Worker，沒有任何成功率或使用量數據，只能看 GA（`start_voice_search` 在錄音路徑帶 `engine:"recorder"`、`voice_search_failed` 的 reason 見 `GA_EVENTS.md`）。
 
 ## 麥克風權限

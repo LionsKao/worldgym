@@ -1202,8 +1202,6 @@ document.getElementById("privacyModalCloseBtn").addEventListener("click", () => 
 // 已經是 PWA 模式（standalone）就不需要這顆按鈕了。點擊切換顯示提示文字。
 const notifyInfoBtnWrap = document.getElementById("notifyInfoBtnWrap");
 if (isStandaloneDisplay()) notifyInfoBtnWrap.classList.add("hidden");
-// 不是 PWA 模式時提醒清單是空的（只剩標題列），標題列底下的 margin 會變成多餘的空白，style.css 的 .reminder-not-pwa 把它歸零。
-document.getElementById("reminderView").classList.toggle("reminder-not-pwa", !isPWAInstalled());
 setupTogglePopover(document.getElementById("notifyInfoBtn"), document.getElementById("notifyInfoTooltip"), "#notifyInfoBtnWrap");
 
 // 某一組篩選（input 的 name）目前勾選的值。
@@ -3273,7 +3271,7 @@ function showMailView(){
   setHidden(["mainFormSheet", "favoriteSheet"], true);
   fadeInView(document.getElementById("reminderView"));
   fadeInView(document.getElementById("mailView"));
-  setHidden(["searchTrendSheet", "branchStatsSheet", "courseStatsSheet", "teacherStatsSheet", "mailDisclaimerSheet", "quickLinksSheet", "mailBackBtnWrap"], false);
+  setHidden(["searchTrendSheet", "branchStatsSheet", "courseStatsSheet", "teacherStatsSheet", "favoriteStatsSheet", "voiceStatsSheet", "mailDisclaimerSheet", "quickLinksSheet", "mailBackBtnWrap"], false);
   document.getElementById("mailContent").disabled = false;
   setHidden(["mailSentOverlay"], true);
   document.getElementById("mailSendBtn").disabled = false;
@@ -3282,7 +3280,7 @@ function showMailView(){
   window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 function showFilterView(){
-  setHidden(["resultView", "backBtnWrap", "reminderView", "mailView", "searchTrendSheet", "branchStatsSheet", "courseStatsSheet", "teacherStatsSheet", "mailDisclaimerSheet", "quickLinksSheet", "mailBackBtnWrap"], true);
+  setHidden(["resultView", "backBtnWrap", "reminderView", "mailView", "searchTrendSheet", "branchStatsSheet", "courseStatsSheet", "teacherStatsSheet", "favoriteStatsSheet", "voiceStatsSheet", "mailDisclaimerSheet", "quickLinksSheet", "mailBackBtnWrap"], true);
   document.getElementById("mailContent").value = "";
   document.getElementById("mailContent").disabled = false;
   setHidden(["mailSentOverlay"], true);
@@ -4084,4 +4082,131 @@ setupPublicRankingStats({
 setupPublicRankingStats({
   wrapId: "teacherStatsWrap", yearSelectId: "teacherStatsYear", monthSelectId: "teacherStatsMonth",
   endpoint: "publicTeacherStats", itemsKey: "teachers", barColor: "#c9922e", ariaLabel: "老師查詢次數排行",
+});
+
+// 首頁「最愛／提醒／語音」三張趨勢報表（資料來自 /publicFavoriteStats、/publicReminderStats、/publicVoiceStats，
+// 只有彙總數字、不含個資，所以公開）：區塊進入畫面才載入，共用同一套載入與失敗處理，各自的 render 負責畫摘要數字與圖表並回傳圖表實例。
+function setupPublicTrendCard({ wrapId, summaryId, endpoint, render }){
+  const wrapEl = document.getElementById(wrapId);
+  const summaryEl = document.getElementById(summaryId);
+  if (!wrapEl || !summaryEl) return;
+  let chartInstance = null;
+  async function load(){
+    try{
+      const [, data] = await Promise.all([loadChartJs(), fetchJson(`${WORKER_BASE}/${endpoint}`)]);
+      if (chartInstance){ chartInstance.destroy(); chartInstance = null; }
+      wrapEl.innerHTML = "<canvas></canvas>";
+      chartInstance = render(data, wrapEl.querySelector("canvas"), summaryEl);
+    } catch(e){
+      console.error(e);
+      summaryEl.textContent = "";
+      wrapEl.textContent = "載入失敗，請稍後再試";
+    }
+  }
+  window.addEventListener("resize", () => { if (chartInstance) chartInstance.resize(); });
+  loadWhenVisible(wrapEl, load);
+}
+// 面板上方「一個大數字加說明」的小卡。
+function statItemHtml(num, label){
+  return `<div class="stats-item"><div class="stats-num">${num}</div><div class="stats-label">${label}</div></div>`;
+}
+
+setupPublicTrendCard({
+  wrapId: "favoriteStatsWrap", summaryId: "favoriteStatsSummary", endpoint: "publicFavoriteStats",
+  render(data, canvas, summaryEl){
+    summaryEl.innerHTML = statItemHtml(data.totalAdders || 0, "累積建立人數") + statItemHtml(data.totalApplies || 0, "累積使用次數");
+    const adders = data.monthlyAdders || {}, applies = data.monthlyApplies || {};
+    return createLineChart(canvas, {
+      data: buildMonthWindow(CHART_MONTHS, currentMonthKey(), (m) => ({ adders: adders[m] || 0, applies: applies[m] || 0 })),
+      series: [
+        { key: "adders", label: "建立人數", color: "#2a78d6" },
+        { key: "applies", label: "使用次數", color: "#eb6834" },
+      ],
+      ariaLabel: `近 ${CHART_MONTHS} 個月最愛建立人數與使用次數趨勢`,
+    });
+  },
+});
+
+setupPublicTrendCard({
+  wrapId: "reminderStatsWrap", summaryId: "reminderStatsSummary", endpoint: "publicReminderStats",
+  render(data, canvas, summaryEl){
+    summaryEl.innerHTML = statItemHtml(data.total || 0, "累積登記次數");
+    const byMonth = {};
+    for (const row of data.monthly || []) byMonth[row.month] = row.count;
+    return createLineChart(canvas, {
+      data: buildMonthWindow(CHART_MONTHS, currentMonthKey(), (m) => ({ count: byMonth[m] || 0 })), // 沒紀錄的月份補 0，不會因為沒資料整張空著
+      series: [{ key: "count", label: "登記次數", color: "#3fae8f" }],
+      ariaLabel: `近 ${CHART_MONTHS} 個月提醒登記次數趨勢`,
+    });
+  },
+});
+
+// 語音：順序就是表格的列順序，key 要跟 worker 的 recordVoiceOutcome() 寫入的 outcome 一致。
+const VOICE_OUTCOMES = [
+  { key: "ok", label: "成功轉出文字" },
+  { key: "empty", label: "沒有內容（靜音）" },
+  { key: "ai_error", label: "Workers AI 出錯" },
+  { key: "too_large", label: "音檔過大" },
+  { key: "too_small", label: "音檔過小" },
+  { key: "daily_limit", label: "撞到每日上限" },
+];
+// 真的送進 Workers AI 的結果：只有這些才有意義的音檔大小與耗時，也是計入每日額度的那些。
+const VOICE_AI_OUTCOMES = ["ok", "empty", "ai_error"];
+// 由舊到新的每日視窗（以 endDay 為最右邊），沒紀錄的日期補 0。month 欄位放日期（YYYY-MM-DD）：createLineChart 的資料格式叫 month。
+function buildVoiceDayWindow(rows, endDay, days){
+  const byDay = {};
+  for (const r of rows) (byDay[r.day] ||= {})[r.outcome] = r;
+  const entries = [];
+  for (let i = days - 1; i >= 0; i--){
+    const day = addDaysIso(endDay, -i);
+    const outcomes = byDay[day] || {};
+    const count = (key) => outcomes[key]?.cnt || 0;
+    const total = VOICE_OUTCOMES.reduce((sum, o) => sum + count(o.key), 0);
+    entries.push({ month: day, ok: count("ok"), other: total - count("ok"), total, count });
+  }
+  return entries;
+}
+setupPublicTrendCard({
+  wrapId: "voiceStatsWrap", summaryId: "voiceStatsSummary", endpoint: "publicVoiceStats",
+  render(data, canvas, summaryEl){
+    const days = data.days || 30;
+    const entries = buildVoiceDayWindow(data.rows || [], data.today, days);
+    const last7 = entries.slice(-7);
+    const todayEntry = entries[entries.length - 1];
+    const sum = (list, pick) => list.reduce((total, d) => total + pick(d), 0);
+    const total7 = sum(last7, (d) => d.total);
+    const ok7 = sum(last7, (d) => d.ok);
+    // 平均音檔大小與 Whisper 耗時：只算真的送進 Workers AI 的請求（被擋下的請求位元組不準、也沒有耗時），用整個視窗讓樣本多一點。
+    let aiCnt = 0, aiBytes = 0, aiMs = 0;
+    for (const r of data.rows || []){
+      if (!VOICE_AI_OUTCOMES.includes(r.outcome)) continue;
+      aiCnt += r.cnt; aiBytes += r.bytesSum; aiMs += r.msSum;
+    }
+    const todayAi = VOICE_AI_OUTCOMES.reduce((s, k) => s + todayEntry.count(k), 0);
+    summaryEl.innerHTML = [
+      statItemHtml(todayEntry.total, "今日請求"),
+      statItemHtml(total7, "近 7 天請求"),
+      statItemHtml(total7 ? `${Math.round((ok7 / total7) * 100)}%` : "—", "近 7 天成功率"),
+      statItemHtml(aiCnt ? `${(aiBytes / aiCnt / 1024).toFixed(0)} KB` : "—", `平均音檔（近 ${days} 天）`),
+      statItemHtml(aiCnt ? `${(aiMs / aiCnt / 1000).toFixed(1)} 秒` : "—", `平均耗時（近 ${days} 天）`),
+      statItemHtml(`${todayAi}／${data.dailyLimit}`, "今日額度"),
+    ].join("");
+    const rowHtml = (label, today, week, month) => `<tr><td>${label}</td><td>${today}</td><td>${week}</td><td>${month}</td></tr>`;
+    const rows = VOICE_OUTCOMES.map(({ key, label }) => rowHtml(
+      label, todayEntry.count(key), sum(last7, (d) => d.count(key)), sum(entries, (d) => d.count(key)),
+    )).join("");
+    document.getElementById("voiceStatsTableWrap").innerHTML = `
+      <table class="access-log-table">
+        <thead><tr><th>結果</th><th>今日</th><th>近 7 天</th><th>近 ${days} 天</th></tr></thead>
+        <tbody>${rows}${rowHtml("<b>合計</b>", todayEntry.total, total7, sum(entries, (d) => d.total))}</tbody>
+      </table>`;
+    return createLineChart(canvas, {
+      data: entries,
+      series: [
+        { key: "ok", label: "成功轉出文字", color: "#2a78d6" },
+        { key: "other", label: "其他結果", color: "#eb6834" },
+      ],
+      ariaLabel: `近 ${days} 天語音搜尋每日請求數趨勢`,
+    });
+  },
 });

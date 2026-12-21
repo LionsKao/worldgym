@@ -71,7 +71,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
 <script src="theme-init.js?v=3"></script>
 <link rel="stylesheet" href="fa-icons.css?v=1">
-<link rel="stylesheet" href="style.css?v=175">
+<link rel="stylesheet" href="style.css?v=176">
 <style>#loadingOverlay{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--paper,#fff);z-index:9999;}</style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8513ca23d1fc42f2af05b18ff29c709d"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
@@ -351,7 +351,7 @@
   <div class="sheet hidden" id="searchTrendSheet">
     <div class="section-head">
       <h2 class="visually-hidden">查詢量趨勢</h2>
-      <span class="section-tag" role="img" aria-label="查詢量趨勢" style="--accent:var(--navy)"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-magnifying-glass"></i></span>
+      <span class="section-tag" role="img" aria-label="查詢量趨勢" style="--accent:var(--navy)"><i class="fa-solid fa-fw fa-chart-line"></i><i class="fa-solid fa-fw fa-magnifying-glass"></i></span>
     </div>
     <div id="searchTrendWrap" class="branch-stats-wrap"><div class="empty-hint">讀取中…</div></div>
     <div class="stats-chart-legend">
@@ -363,7 +363,7 @@
   <div class="sheet hidden" id="branchStatsSheet" style="--accent:var(--blue)">
     <div class="section-head">
       <h2 class="visually-hidden">分店查詢次數排行</h2>
-      <span class="section-tag" role="img" aria-label="分店查詢排行" style="--accent:var(--blue)"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-location-dot"></i></span>
+      <span class="section-tag" role="img" aria-label="分店查詢排行" style="--accent:var(--blue)"><i class="fa-solid fa-fw fa-chart-line"></i><i class="fa-solid fa-fw fa-location-dot"></i></span>
     </div>
     <div class="branch-stats-filter-row">
       <div id="branchStatsYear" class="custom-select branch-stats-select" aria-label="年">
@@ -381,7 +381,7 @@
   <div class="sheet hidden" id="courseStatsSheet" style="--accent:var(--violet)">
     <div class="section-head">
       <h2 class="visually-hidden">課程查詢次數排行</h2>
-      <span class="section-tag" role="img" aria-label="課程查詢排行" style="--accent:var(--violet)"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-face-smile"></i></span>
+      <span class="section-tag" role="img" aria-label="課程查詢排行" style="--accent:var(--violet)"><i class="fa-solid fa-fw fa-chart-line"></i><i class="fa-solid fa-fw fa-face-smile"></i></span>
     </div>
     <div class="branch-stats-filter-row">
       <div id="courseStatsYear" class="custom-select branch-stats-select" aria-label="年">
@@ -399,7 +399,7 @@
   <div class="sheet hidden" id="teacherStatsSheet" style="--accent:var(--gold)">
     <div class="section-head">
       <h2 class="visually-hidden">老師查詢次數排行</h2>
-      <span class="section-tag" role="img" aria-label="老師查詢排行" style="--accent:var(--gold)"><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-fw fa-user"></i></span>
+      <span class="section-tag" role="img" aria-label="老師查詢排行" style="--accent:var(--gold)"><i class="fa-solid fa-fw fa-chart-line"></i><i class="fa-solid fa-fw fa-user"></i></span>
     </div>
     <div class="branch-stats-filter-row">
       <div id="teacherStatsYear" class="custom-select branch-stats-select" aria-label="年">
@@ -414,6 +414,33 @@
     <div id="teacherStatsWrap" class="branch-stats-wrap"><div class="empty-hint">讀取中…</div></div>
   </div>
 
+  <div class="sheet hidden" id="favoriteStatsSheet" style="--accent:var(--coral)">
+    <div class="section-head">
+      <h2 class="visually-hidden">最愛使用趨勢</h2>
+      <span class="section-tag" role="img" aria-label="最愛趨勢" style="--accent:var(--coral)"><i class="fa-solid fa-fw fa-chart-line"></i><i class="fa-solid fa-fw fa-heart"></i></span>
+    </div>
+    <div id="favoriteStatsSummary" class="stats-summary"></div>
+    <div id="favoriteStatsWrap" class="branch-stats-wrap"><div class="empty-hint">讀取中…</div></div>
+    <div class="stats-chart-legend">
+      <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#2a78d6"></span>建立人數</span>
+      <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#eb6834"></span>使用次數</span>
+    </div>
+  </div>
+
+  <div class="sheet hidden" id="voiceStatsSheet" style="--accent:var(--purple)">
+    <div class="section-head">
+      <h2 class="visually-hidden">語音搜尋趨勢</h2>
+      <span class="section-tag" role="img" aria-label="語音趨勢" style="--accent:var(--purple)"><i class="fa-solid fa-fw fa-chart-line"></i><i class="fa-solid fa-fw fa-microphone"></i></span>
+    </div>
+    <div id="voiceStatsSummary" class="stats-summary stats-summary-voice"></div>
+    <div id="voiceStatsWrap" class="branch-stats-wrap"><div class="empty-hint">讀取中…</div></div>
+    <div class="stats-chart-legend">
+      <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#2a78d6"></span>成功轉出文字</span>
+      <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#eb6834"></span>其他結果</span>
+    </div>
+    <div id="voiceStatsTableWrap" class="access-log-table-wrap voice-stats-table-wrap"></div>
+  </div>
+
   <div id="reminderView" class="sheet hidden">
     <div class="section-head">
       <span class="section-tag" role="img" aria-label="通知" style="--accent:var(--amber)"><i class="fa-solid fa-fw fa-bell"></i></span>
@@ -423,6 +450,13 @@
       </span>
     </div>
     <div class="pill-grid" id="reminderGrid" style="display:block; --accent:var(--amber);"></div>
+    <div class="reminder-report">
+      <div id="reminderStatsSummary" class="stats-summary"></div>
+      <div id="reminderStatsWrap" class="branch-stats-wrap"><div class="empty-hint">讀取中…</div></div>
+      <div class="stats-chart-legend">
+        <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#3fae8f"></span>登記次數</span>
+      </div>
+    </div>
   </div>
 
   <div id="mailView" class="sheet hidden">
@@ -663,7 +697,7 @@
 </dialog>
 
 <script src="load-guard.js?v=1" defer></script>
-<script src="common.js?v=18" defer></script>
-<script src="script.js?v=288" defer></script>
+<script src="common.js?v=19" defer></script>
+<script src="script.js?v=289" defer></script>
 </body>
 </html>

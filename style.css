@@ -92,7 +92,7 @@ html.xmas .hero h1 .c1, html.xmas .hero h1 .c2{ color:transparent; }
 fieldset{ border:none; margin:0 0 26px; padding:0; }
 .field-block{ --accent:#000; }
 .section-head{ display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; align-content:flex-start; }
-#mailDisclaimerSheet .section-head, #reminderView.reminder-not-pwa .section-head{ margin-bottom:0; }
+#mailDisclaimerSheet .section-head{ margin-bottom:0; }
 .section-tag{
   display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; gap:6px;
   height:31px; padding:0 16px; font-size:13px; font-weight:800; border-radius:999px;
@@ -236,6 +236,17 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .stats-chart-legend{ display:flex; justify-content:center; gap:16px; margin-top:14px; font-size:12px; color:var(--sub); }
 .stats-chart-legend-item{ display:flex; align-items:center; gap:6px; }
 .stats-chart-legend-swatch{ width:14px; height:5px; border-radius:3px; display:inline-block; }
+/* 首頁「最愛／提醒／語音」報表上方的摘要數字（大數字加說明）；min-height 預留載入後的高度，避免資料進來時把下面的圖表推開 */
+.stats-summary{ display:flex; gap:24px; margin-bottom:12px; min-height:45px; }
+.stats-summary-voice{ flex-wrap:wrap; row-gap:12px; min-height:102px; }
+.stats-item{ flex:1; }
+.stats-summary-voice .stats-item{ flex:1 1 30%; min-width:90px; }
+.stats-num{ font-size:22px; font-weight:800; color:var(--ink); line-height:1.3; }
+.stats-label{ font-size:11.5px; color:var(--sub); }
+.voice-stats-table-wrap{ margin-top:14px; }
+/* 提醒報表接在提醒清單下面；清單有內容（含「沒有通知」）時才加分隔線 */
+.reminder-report{ margin-top:6px; }
+#reminderGrid:not(:empty) + .reminder-report{ margin-top:18px; padding-top:18px; border-top:1px solid var(--line); }
 #favoriteSheet.fav-none{ display:none; } /* 沒有最愛時整張卡隱藏，script.js 的 renderFavorites() 決定要不要加這個 class */
 
 .collapsible{

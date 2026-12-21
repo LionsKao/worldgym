@@ -11,7 +11,7 @@
 | `meta_filter_options` | 篩選用課程／老師名稱清單快取（爬蟲跑完才更新；也是 `/trackSearchEvents` 驗證老師／課程名稱的來源） |
 | `reminders` | 課前推播提醒登記與發送狀態 |
 | `reminder_add_events` / `reminder_add_monthly` | 提醒功能使用量（只記「登記」次數） |
-| `voice_daily` | 語音搜尋（`/transcribeVoice`）每日計數：`(day, outcome)` 主鍵，存次數、音檔位元組總和、Whisper 耗時總和。**刻意不用下面那套 events＋monthly**：那套是為了去重人數、留單筆明細，語音刻意不留任何單筆資料（沒有 IP、轉錄文字、音檔、clientId），直接存每天的計數，所以不需要每月壓縮、也不用另外建索引，每天的細節永遠留著。寫入用 `ON CONFLICT DO UPDATE SET cnt = cnt + 1`（原子）。見 [`voice-search.md`](voice-search.md) 的「後台語音面板」 |
+| `voice_daily` | 語音搜尋（`/transcribeVoice`）每日計數：`(day, outcome)` 主鍵，存次數、音檔位元組總和、Whisper 耗時總和。**刻意不用下面那套 events＋monthly**：那套是為了去重人數、留單筆明細，語音刻意不留任何單筆資料（沒有 IP、轉錄文字、音檔、clientId），直接存每天的計數，所以不需要每月壓縮、也不用另外建索引，每天的細節永遠留著。寫入用 `ON CONFLICT DO UPDATE SET cnt = cnt + 1`（原子）。見 [`voice-search.md`](voice-search.md) 的「首頁語音報表」 |
 | `ads` | 首頁廣告內容與上下架時間（沒有輪播，每次載入隨機挑一則）。橫幅 `#adBanner` 在 `index.html` 預設 `hidden`、沒有預設文字與連結，有生效中的廣告（或臨時公告）才由 `script.js` 的 `initAdBanner()` 填內容並顯示——不要把預設改回顯示，否則沒廣告時載入會先閃一下再消失。**臨時公告**（例如颱風提醒）是 `script.js` 的 `SITE_NOTICE`（`text` 文字、`startDate`、`endDate` 不含當天的結束日），純文字、沒有連結、圖示是 `fa-bullhorn`，今天（台灣）早於 `endDate` 且不早於 `startDate` 才顯示、過期自動消失；優先順序「公告 > 廣告」，公告期間不打 `/ads`、不送廣告點擊統計。要發新公告就改它並把 `script.js` 版號加一，不需要 migration，不要走 `ads` 資料表 |
 | `ad_events` / `ad_monthly` | 廣告曝光／點擊打點與月度彙總 |
 | `teacher_search_events` / `course_search_events` / `branch_search_events`（各有 `*_monthly`） | 老師／課程／分店查詢次數打點與月度彙總 |

@@ -57,7 +57,7 @@ World Gym 台灣課表查詢網站。純靜態前端 + Cloudflare Worker API + D
 | 課前推播提醒（PWA） | `sw.js`、`worker/src/reminders.js` | `docs/reminders.md` |
 | 縮課日星期標紅（人工維護日期清單） | `script.js` 的 `REDUCED_SCHEDULE_DATES` | 下面「縮課日標記」 |
 | 首頁廣告橫幅與臨時公告 | `script.js` 的 `initAdBanner()`、`SITE_NOTICE`、D1 `ads` | `docs/data-pipeline.md` |
-| 首頁公開排行、後台（登入、報表、手動重抓、語音面板） | `script.js`、`admin.html`、`admin.js`、`worker/src/analytics.js` | `docs/admin-and-stats.md` |
+| 首頁公開排行與最愛／提醒／語音報表、後台（登入、廣告報表、手動重抓） | `script.js`、`admin.html`、`admin.js`、`worker/src/analytics.js` | `docs/admin-and-stats.md` |
 | 台灣 IP 限制與爬蟲例外 | `functions/_middleware.js`、`worker/src/crawlers.js` | `docs/access-control.md` |
 | 給爬蟲與 AI 看的內容（分店頁注入、動態 sitemap、llms.txt、JSON-LD） | `functions/`、`functions/_lib/` | `docs/ssr.md` |
 | 靜態資源快取與版號、安全標頭與 CSP | `_headers` | `docs/static-assets-and-csp.md` |

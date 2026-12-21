@@ -12,7 +12,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
 <script src="css-async.js?v=1"></script>
 <link rel="stylesheet" href="fa-icons.css?v=1">
-<link rel="stylesheet" href="style.css?v=175">
+<link rel="stylesheet" href="style.css?v=176">
 <style>
   .admin-link-row{ display:flex; gap:6px; flex-wrap:wrap; margin-top:14px; }
   .admin-link-btn{
@@ -64,15 +64,6 @@
   .ad-stats-filter-row #adStatsSelect{ flex:1 1 0; min-width:0; }
 
   #adStatsDetail{ font-size:12.5px; line-height:1.7; color:var(--sub); }
-
-  .favorite-stats-summary{ display:flex; gap:24px; margin-bottom:12px; }
-  .favorite-stats-item{ flex:1; }
-  .favorite-stats-num{ font-size:22px; font-weight:800; color:var(--ink); line-height:1.3; }
-  .favorite-stats-label{ font-size:11.5px; color:var(--sub); }
-  .voice-stats-summary{ flex-wrap:wrap; row-gap:12px; }
-  .voice-stats-summary .favorite-stats-item{ flex:1 1 30%; min-width:90px; }
-  #voiceUsageLink{ cursor:pointer; text-decoration:none; }
-  .voice-stats-table-wrap{ margin-top:14px; }
 
   .ad-chart-wrap{ display:flex; align-items:center; gap:6px; margin-top:12px; }
   .ad-chart-nav{
@@ -172,48 +163,6 @@
     </div>
 
     <div class="sheet admin-col">
-      <div class="field-block" style="--accent:var(--coral)">
-        <div class="section-head">
-          <span class="section-tag"><i class="fa-solid fa-fw fa-heart"></i>最愛</span>
-        </div>
-        <div id="favoriteStatsSummary" class="favorite-stats-summary"></div>
-        <div id="favoriteTrendWrap"></div>
-        <div class="stats-chart-legend">
-          <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#2a78d6"></span>建立人數</span>
-          <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#eb6834"></span>使用次數</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="sheet admin-col">
-      <div class="field-block" style="--accent:var(--teal)">
-        <div class="section-head">
-          <span class="section-tag"><i class="fa-solid fa-fw fa-bell"></i>提醒</span>
-        </div>
-        <div id="reminderStatsSummary" class="favorite-stats-summary"></div>
-        <div id="reminderTrendWrap"></div>
-        <div class="stats-chart-legend">
-          <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#3fae8f"></span>登記次數</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="sheet admin-col">
-      <div class="field-block" style="--accent:var(--purple)">
-        <div class="section-head">
-          <a class="section-tag" id="voiceUsageLink" href="https://dash.cloudflare.com/?to=/:account/ai/workers-ai" target="_blank" rel="noopener" title="開啟 Cloudflare Workers AI 用量"><i class="fa-solid fa-fw fa-microphone"></i>語音</a>
-        </div>
-        <div id="voiceStatsSummary" class="favorite-stats-summary voice-stats-summary"></div>
-        <div id="voiceTrendWrap"></div>
-        <div class="stats-chart-legend">
-          <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#2a78d6"></span>成功轉出文字</span>
-          <span class="stats-chart-legend-item"><span class="stats-chart-legend-swatch" style="background:#eb6834"></span>其他結果</span>
-        </div>
-        <div id="voiceOutcomeTableWrap" class="access-log-table-wrap voice-stats-table-wrap"></div>
-      </div>
-    </div>
-
-    <div class="sheet admin-col">
       <div class="field-block" style="--accent:var(--orange)">
         <div class="section-head">
           <span class="section-tag"><i class="fa-solid fa-fw fa-shield-halved"></i>存取紀錄</span>
@@ -254,7 +203,7 @@
 </dialog>
 
 <script src="vendor/chart.umd.min.js?v=1" defer></script>
-<script src="common.js?v=18" defer></script>
-<script src="admin.js?v=54" defer></script>
+<script src="common.js?v=19" defer></script>
+<script src="admin.js?v=55" defer></script>
 </body>
 </html>

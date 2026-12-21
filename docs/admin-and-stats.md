@@ -4,7 +4,7 @@
 
 ## 後台報表
 
-- `admin.html` 有廣告／最愛／提醒／語音四個報表面板與一張 IP 存取紀錄表（語音面板見 [`voice-search.md`](voice-search.md)）。折線圖用 `common.js` 的 `createLineChart()`（一或兩條線；`updateLineChart()` 換資料）。
+- `admin.html` 有廣告報表面板與一張 IP 存取紀錄表。最愛、提醒、語音三份報表已搬到首頁（見下面「首頁公開排行」），後台不再有。折線圖用 `common.js` 的 `createLineChart()`（一或兩條線；`updateLineChart()` 換資料）。
 - **Y 軸上限由 `niceAxisMax()` 決定**（4 等分、每格是整數），不要改回讓 Chart.js 自己算：左右軸固定 `ticks.count: 5` 才能對齊格線，但數值很小時自動算出的小數刻度四捨五入後會變成「0 0 1 1 1」這種重複標籤。
 - 重抓與清除孤兒資料同一時間只跑一個（`runAction` 的 `actionRunning`，跑的時候兩顆按鈕鎖住），不然終端機輸出會混在一起，Worker 端還會同時跑兩輪爬蟲。
 - 後台的「上架中」跟 Worker 的 `/ads` 一樣比到時與分，不是只比日期。
@@ -13,6 +13,7 @@
 ## 首頁公開排行
 
 - 首頁「通知」分頁下方有查詢量趨勢與老師／課程／分店查詢次數排行，端點是 `/publicSearchStats`、`/publicTeacherStats`、`/publicCourseStats`、`/publicBranchStats`。**不驗證 token**，因為這些是課表本身的公開資訊。前端由 `script.js` 的 `setupPublicRankingStats()` 畫圖：分店與課程只顯示前 10 名，老師顯示後端回傳的前 15 名（上限在 `rankingHandler` 的 `limit`）。老師／課程／分店三個排行端點共用 `rankingHandler()`。
+- **最愛、提醒、語音三份報表也在首頁**（`/publicFavoriteStats`、`/publicReminderStats`、`/publicVoiceStats`，不驗證 token，同一套 `cachedStats()`＋`jsonCached()` 快取，並列在 `functions/api/[[path]].js` 的 `NO_QUERY_CACHE_PATHS`）。最愛與語音是三個點頁面老師排行下面的兩張卡片（標題只有「折線圖＋愛心／麥克風」兩個圖示），提醒併在頁面最上面的提醒區塊（`#reminderView`）裡、接在提醒清單下面；前端都由 `script.js` 的 `setupPublicTrendCard()` 畫圖，區塊進入畫面才載入。**語音報表刻意完整公開**：含今日額度（N／每日上限）、出錯與撞到上限的次數；不想公開額度與出錯資訊時，要在 `/publicVoiceStats` 回傳前裁掉並同步精簡 `script.js` 的語音 render。摘要數字的樣式是 `style.css` 的 `.stats-*`（`.stats-summary` 的 `min-height` 預留載入後的高度，避免圖表被推開）。
 - **快取兩層，改這幾個端點別繞過**：每次要合併整個月的事件明細（合計約 13～17 萬列讀取），而 API 走 workers.dev、邊緣不替 Worker 做共用快取，所以除了瀏覽器端的 `Cache-Control`（5 分鐘），Worker 還用 `cachedStats()` 在 isolate 記憶體再快取 5 分鐘，排行與趨勢最多晚約 10 分鐘更新。`cachedStats()` 的 key 含端點與年月、最多 512 筆；年月先驗證（今年往前 10 年內、月份 01–12，不合回 400），可能的 key 只有約 360 個，亂填洗不掉快取；滿了丟最舊的、只快取成功結果。
 
 ## 新增端點與報表面板
