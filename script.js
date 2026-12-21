@@ -1947,24 +1947,22 @@ function hasAnyFilterSelected(){
   );
 }
 // 麥克風出現條件故意比 isSearchValid()（只看分店/老師）更嚴格，鍵結 resetFiltersBtn 的灰色條件；
-// 聖誕樹彩蛋也在同一顆按鈕上置換圖示，優先權更高——
-// 這幾天麥克風完全不出現，彩蛋結束後自動恢復。
+// 聖誕樹彩蛋只取代「放大鏡」，不影響麥克風：沒選任何篩選時照常是麥克風，選了篩選才換成樹。
 function micEligible(hasAny){
   return isVoiceSupported() && voiceRecognitionState === "idle" && voiceMicPermission !== "denied"
-    && !(hasAny ?? hasAnyFilterSelected()) && !xmasActive;
+    && !(hasAny ?? hasAnyFilterSelected());
 }
-// 查詢鈕圖示的單一決定點：聖誕期間是樹；語音辨識／比對中（"processing"）是轉圈圈；沒選任何篩選且支援語音
-// （或已經按下麥克風、等待中／收音中）是麥克風；其餘是放大鏡。查詢送出中（.busy）的轉圈圈由
+// 查詢鈕圖示的單一決定點：語音辨識／比對中（"processing"）是轉圈圈；沒選任何篩選且支援語音
+// （或已經按下麥克風、等待中／收音中）是麥克風；其餘是放大鏡，聖誕期間換成樹。查詢送出中（.busy）的轉圈圈由
 // runSearchAndShowResults 自己設定（refreshSubmitIcon 遇到 .busy 直接 return），不經過這裡。
 // mic 由呼叫端算好傳進來（refreshSubmitIcon() 已經算過一次，這裡不用重算一次 micEligible()）。
 function computeSubmitIconClass(mic, recognizing){
-  if (xmasActive) return "fa-solid fa-tree";
   // 語音辨識／比對中（iOS 要上傳雲端轉文字，會有一兩秒）：轉圈圈，跟查詢中同一個圖示，
   // 之後直接送出查詢時 .busy 的轉圈圈會無縫接上，使用者看到的是「麥克風 → 聆聽動畫 → 轉圈圈」。
   // fa-spin 在使用者開了「減少動態效果」時 Font Awesome 自己會停掉動畫，不用另外處理。
   if (recognizing) return "fa-solid fa-spinner fa-spin";
   if (mic) return "fa-solid fa-microphone";
-  return "fa-solid fa-magnifying-glass";
+  return xmasActive ? "fa-solid fa-tree" : "fa-solid fa-magnifying-glass";
 }
 // 錄音中的視覺（iOS 錄音路徑）：進度環是 index.html 裡的靜態 SVG，只有 .voice-recording 時顯示，
 // 每次重新顯示 CSS 動畫自然從頭跑；動畫時間用 --voice-max 傳給 CSS，來源是 VOICE_RECORD_MAX_MS（跟自動停止的計時器同一個常數）。
