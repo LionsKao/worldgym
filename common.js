@@ -79,6 +79,11 @@ function openModal(dialog){
 function onModalCancel(dialog, closeFn){
   dialog.addEventListener("cancel", (e) => { e.preventDefault(); closeFn(); });
 }
+// 輸入法組字中按 Esc 只該取消組字，不能讓原生 <dialog> 把整個視窗關掉（cancel 事件拿不到按鍵資訊，只能在 keydown 擋）。
+// 全站 modal 裡的文字輸入共用這一個，新增輸入框不用各自處理。
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && (e.isComposing || e.keyCode === 229) && e.target.closest?.("dialog[open]")) e.preventDefault();
+}, true);
 
 // 自製下拉選單：外觀跟 .section-search 一致，但不用原生 <select>（原生下拉的箭頭位置/樣式沒辦法客製）。
 // root 是 .custom-select 容器，內含 .custom-select-trigger 按鈕跟 .custom-select-menu 選項列表。

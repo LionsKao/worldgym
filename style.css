@@ -92,7 +92,6 @@ html.xmas .hero h1 .c1, html.xmas .hero h1 .c2{ color:transparent; }
 fieldset{ border:none; margin:0 0 26px; padding:0; }
 .field-block{ --accent:#000; }
 .section-head{ display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; align-content:flex-start; }
-#mailDisclaimerSheet .section-head{ margin-bottom:0; }
 .section-tag{
   display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; gap:6px;
   height:31px; padding:0 16px; font-size:13px; font-weight:800; border-radius:999px;
@@ -437,8 +436,8 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .copy-menu.open .copy-menu-item:nth-child(3){ transition-delay:.08s; }
 @media (prefers-reduced-motion:reduce){ .copy-menu-item, .copy-menu.open .copy-menu-item{ transition:none; } }
 .hidden{ display:none; }
-#filterForm, #resultView, #mailView, #reminderView{ transition:opacity var(--dur-base) var(--ease); }
-#filterForm.view-fade-in, #resultView.view-fade-in, #mailView.view-fade-in, #reminderView.view-fade-in{ opacity:0; }
+#filterForm, #resultView, #reminderView{ transition:opacity var(--dur-base) var(--ease); }
+#filterForm.view-fade-in, #resultView.view-fade-in, #reminderView.view-fade-in{ opacity:0; }
 .tooltip-wrap{ position:relative; display:inline-flex; }
 .tooltip-wrap.hidden{ display:none; }
 .hint-tooltip, .pill-warn-tooltip{
@@ -503,6 +502,8 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .privacy-section p{ margin:0; }
 .privacy-list{ margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; }
 .privacy-list strong{ color:var(--ink); font-weight:800; }
+.privacy-modal-body a{ color:var(--navy-ink); text-decoration:underline; text-underline-offset:2px; }
+@media (hover:hover){ .privacy-modal-body a:hover{ color:var(--coral); } }
 .modal-text-icons{ display:flex; align-items:center; justify-content:center; gap:6px; font-size:13px; font-weight:800; } /* 圖示標題：字級、粗細、圖示間距同 .section-tag，但沒有底色 */
 .modal-actions{ display:flex; gap:10px; justify-content:center; }
 .modal-actions-stack{ flex-direction:column; } /* 直向排列：按鈕撐滿寬度、高度回到 .modal-btn 的 38px，不吃 flex:1 */
@@ -669,16 +670,15 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 .voice-transcript-tag i{ flex-shrink:0; }
 .voice-hit{ color:var(--coral); } /* 原句裡聽懂的關鍵字，跟麥克風鈕同一個紅 */
 .voice-transcript-text{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.mail-disclaimer{
-  display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:12px;
-  color:var(--sub); font-size:14px; font-weight:600; line-height:1.6;
-}
-.mail-disclaimer .section-tag{ flex-shrink:0; cursor:default; font-size:12.5px; }
-.mail-disclaimer .section-tag i{ font-size:13px; }
-.mail-disclaimer .section-tag svg{ width:1.25em; height:1em; font-size:13px; fill:currentColor; flex-shrink:0; }
-#githubLinkIcon, #adminLoginBackBtn, #officialSiteLink{ cursor:pointer; text-decoration:none; }
-#qrCodeBtn, #copyUrlBtn, #privacyBtn, #notifyInfoBtn, #themeToggleBtn, #clearMemoryBtn{ border:none; font-family:inherit; cursor:pointer; }
-#notifyInfoBtn{ background:var(--paper); color:var(--accent); border:1.5px solid var(--line); }
+/* 通知頁底部的圖示列：裡面全是純圖示的按鈕或連結（.section-tag），新增圖示不用另外補 CSS */
+.icon-row{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:12px; }
+.icon-row .section-tag{ flex-shrink:0; cursor:pointer; font-size:12.5px; }
+.icon-row .section-tag i{ font-size:13px; }
+.icon-row .section-tag svg{ width:1.25em; height:1em; font-size:13px; fill:currentColor; flex-shrink:0; }
+.icon-row a.section-tag{ text-decoration:none; }
+.icon-row button.section-tag{ border:none; font-family:inherit; }
+#adminLoginBackBtn{ cursor:pointer; text-decoration:none; }
+#notifyInfoBtn{ font-family:inherit; cursor:pointer; background:var(--paper); color:var(--accent); border:1.5px solid var(--line); }
 .qr-tooltip{ padding:10px; background:var(--paper); }
 .qr-tooltip img{ display:block; width:132px; height:132px; }
 .qr-tooltip::after{ border-color:var(--paper) transparent transparent transparent; }
@@ -702,34 +702,20 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
 }
 @media (hover:hover){ .branch-map-link:hover{ text-decoration:underline; } }
 
-/* 留言區：收合時只有信封加一顆虛線筆形鈕（沿用老師搜尋的 .search-wrap／.search-toggle／.search-clear），點了橫向展開成輸入框，
-   右邊的送出鈕同時滑出（收合時寬度 0、用負 margin 吃掉 gap）。展開後輸入框靠 field-sizing:content 隨內容長高（最多約 7 行），
-   單行時是 31px 高的膠囊（圓角 16px 剛好是半圓）；不支援 field-sizing 的瀏覽器退回固定三行高、可捲動。
-   收合時輸入框用 visibility:hidden，鍵盤跟讀屏都不會跑進去；開關由 script.js 切換 .open。
-   輸入框的 min-inline-size 不能拿掉：收合與展開動畫途中外層只有 48px 寬，沒有它 placeholder 會逐字換行、把高度撐到上限。 */
-.mail-head{ flex-wrap:nowrap; align-items:flex-start; margin-bottom:0; }
-.mail-wrap{ height:auto; min-height:31px; }
-.mail-wrap .search-clear{ bottom:auto; height:31px; }
+/* 留言視窗（#mailModal，底部按鈕列的信封鈕開啟）：輸入框靠 field-sizing:content 隨內容長高（最多約 7 行）；
+   不支援的瀏覽器就是 rows 決定的固定高度、可捲動。送出鈕靠右。關閉視窗不清草稿，信封鈕會多一個白點提示。 */
+.mail-modal-field{ position:relative; }
 .mail-textarea{
-  display:block; width:100%; min-inline-size:170px; margin:0; min-block-size:31px; max-block-size:7.5lh; padding:0 36px 0 44px;
-  field-sizing:content; resize:none; font-size:12.5px; line-height:28px; font-weight:600; font-family:inherit; color:var(--ink);
+  display:block; width:100%; margin:0; min-block-size:96px; max-block-size:7.5lh; padding:10px 14px;
+  field-sizing:content; resize:none; font-size:12.5px; line-height:1.6; font-weight:600; font-family:inherit; color:var(--ink); text-align:left;
   border:1.5px solid var(--line); border-radius:16px; background:var(--paper);
-  opacity:0; visibility:hidden; transition:opacity var(--dur-base) var(--ease), visibility 0s linear var(--dur-base);
 }
-.mail-wrap.open .mail-textarea{ opacity:1; visibility:visible; transition:opacity var(--dur-base) var(--ease); } /* 展開要立刻 visible，focus() 才進得去 */
-.mail-wrap:not(.open) .mail-textarea{ block-size:31px; } /* 收合時固定一行高，不讓看不見的輸入框撐高整張卡片 */
 .mail-textarea:focus{ outline:none; border-style:dashed; border-color:var(--orange); }
 .mail-textarea::placeholder{ color:var(--sub); }
-.mail-wrap:not(.open) .search-toggle.has-draft::after{ content:""; position:absolute; top:3px; right:6px; width:6px; height:6px; border-radius:50%; background:var(--coral); } /* 收合時提示還有沒送出的草稿 */
-@supports not (field-sizing:content){ .mail-textarea{ height:calc(3lh + 3px); } }
-.mail-send{
-  position:relative; z-index:1; flex:none; width:0; height:31px; margin-left:-8px; padding:0; border-width:0; overflow:hidden; font-size:15px;
-  opacity:0; visibility:hidden; transition:width var(--dur-base) var(--ease), margin var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease), visibility 0s linear var(--dur-base);
-}
-.mail-wrap.open ~ .mail-send{ width:48px; margin-left:0; opacity:1; visibility:visible; transition:width var(--dur-base) var(--ease), margin var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease); }
-@media (prefers-reduced-motion:reduce){
-  .mail-textarea, .mail-wrap.open .mail-textarea, .mail-send, .mail-wrap.open ~ .mail-send{ transition:none; }
-}
+.mail-modal-actions{ justify-content:flex-end; margin-top:14px; }
+.mail-modal-actions .modal-btn{ flex:none; width:64px; font-size:15px; }
+#mailOpenBtn{ position:relative; }
+#mailOpenBtn.has-draft::after{ content:""; position:absolute; top:3px; right:6px; width:6px; height:6px; border-radius:50%; background:#fff; } /* 還有沒送出的草稿 */
 /* iPhone／iPad（WebKit）的輸入框字級小於 16px 時，點進去整個頁面會被自動放大；只有這群裝置用 16px，
    其他裝置維持原本的字級。
    **要放在 .section-search 與 .mail-textarea 自己的 font-size 之後**（同優先權，後面的贏），不然 16px 被蓋回去。-webkit-touch-callout 只有 iOS／iPadOS 的 WebKit 認得。 */

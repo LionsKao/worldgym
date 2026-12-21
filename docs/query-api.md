@@ -31,5 +31,5 @@
    - 它**不移除遮罩**，提示是遮罩的子元素，`init()` 一收遮罩就跟著消失，所以慢但能用的人只會短暫看到。它的樣式用 inline style 自己寫、不靠 `style.css`（`style.css` 載入失敗時遮罩是一片空白），而且**不能用新語法**（它要在舊瀏覽器上也跑得動）。改遮罩的 id 或 `fade-out` 收法時要一起看它。
 4. **會回 JSON 錯誤內容的端點一律用 `fetchJson`**（檢查 HTTP 狀態），不要 `fetch().then(r => r.json())`，不然限流與伺服器錯誤會被當成成功（`/filterOptions` 回 429 時，課程與老師區塊會變成空的、沒有錯誤提示）。
 5. **`/issueToken` 的失敗要分開訊息**：429 丟 `QueryRateLimitedError`（「查詢太頻繁了」）、其他丟 `QueryHttpError`（「伺服器發生錯誤」），不要一律顯示成「網路連線異常」。
-6. **提示框**：`showPillWarning`（按鈕上方的短提示）與標籤的完整內容提示（`showHoverTooltip`）共用同一個元素 `#pillWarnTooltip`，內容換掉時要清 `activeTooltipAnchor`（已在 `showPillWarning` 做掉），不然標籤提示開著時按別的鈕，新提示會被 `document` 的 click 處理器立刻收掉。通知頁的浮層（隱私說明、QR code）走 `setupTogglePopover`，一次只開一個（按鈕的 click 有 `stopPropagation`，各浮層自己的「點外面收起」收不到彼此的點擊，所以互斥是它自己維護的）。
+6. **提示框**：`showPillWarning`（按鈕上方的短提示）與標籤的完整內容提示（`showHoverTooltip`）共用同一個元素 `#pillWarnTooltip`，內容換掉時要清 `activeTooltipAnchor`（已在 `showPillWarning` 做掉），不然標籤提示開著時按別的鈕，新提示會被 `document` 的 click 處理器立刻收掉。**錨點在開著的 `<dialog>` 裡時，`showPillWarning` 會把 `#pillWarnTooltip` 移進那個 dialog**（`showModal()` 的內容在最上層，掛在 `body` 的提示會被蓋住看不到）；新的 modal 裡要用短提示不用另外處理，但提示的 `position:fixed` 不能被 modal 祖先的 `transform`／`filter` 影響。通知頁的浮層（隱私說明、QR code）走 `setupTogglePopover`，一次只開一個（按鈕的 click 有 `stopPropagation`，各浮層自己的「點外面收起」收不到彼此的點擊，所以互斥是它自己維護的）。
 7. **首頁公開排行的 `load()` 要處理回應亂序**：只有最後一次的回應可以畫圖。

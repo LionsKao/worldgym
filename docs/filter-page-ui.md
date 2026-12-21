@@ -21,7 +21,7 @@
 ## 樣式規則
 
 - **所有 `:hover` 規則包在 `@media (hover:hover)`**：觸控裝置點一下後 `:hover` 會黏住，虛線外框一直留著。新增 hover 效果照辦。
-- **iOS／iPadOS 的輸入框一律 16px**（`@supports (-webkit-touch-callout:none)`，涵蓋 `.section-search`、`.mail-textarea`）：小於 16px 時 WebKit 點進去會自動放大頁面；其他裝置維持原字級。新增輸入框要加進這條規則，**而且這段 `@supports` 要放在那些輸入框自己的 `font-size` 之後**（同優先權、後面的贏，放前面會被蓋回去；`.mail-textarea` 就因此失效過）。
+- **iOS／iPadOS 的輸入框一律 16px**（`@supports (-webkit-touch-callout:none)`，涵蓋 `.section-search`、`.mail-textarea`——後者現在在通知頁的留言視窗 `#mailModal` 裡）：小於 16px 時 WebKit 點進去會自動放大頁面；其他裝置維持原字級。新增輸入框要加進這條規則，**而且這段 `@supports` 要放在那些輸入框自己的 `font-size` 之後**（同優先權、後面的贏，放前面會被蓋回去；`.mail-textarea` 就因此失效過）。
 - **強調色寫在 `:root`**（`--pink`、`--blue`、`--violet`、`--gold`、`--amber`），各區塊用 inline `--accent:var(--x); --accent-on:var(--x-on)`。**選中膠囊的底色用 `--accent-on`**（比強調色略深，白字約 3.5:1），其餘（hover 文字、邊框、徽章以外的標籤）仍用 `--accent`。新增區塊要同時給兩個變數。最愛顏色單選與排行圖表長條色刻意仍是寫死的色碼。
 - `--sub`（次要文字）淺色是 `#6b6b6b`，深色模式不動。
 - **字型是 `"Nunito", sans-serif`（`--font-ui`），不要加明確的中文字型堆疊**：加了 Microsoft JhengHei／PingFang 之後，字重比正式站原本的呈現輕。Chart.js 的字型要與它一致。

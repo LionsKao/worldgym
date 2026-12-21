@@ -73,11 +73,13 @@ if (new URLSearchParams(location.search).get("pwa") === "1"){
 
 // 臨時公告（例如颱風提醒）：沿用廣告 banner 的位置，純文字、沒有連結；今天（台灣）早於 endDate 才顯示，
 // 過期自動消失。優先於廣告，公告期間不載入廣告、也不送廣告點擊統計。
-// 下次要發公告就改 text、startDate（含當天）與 endDate（「不含當天」的結束日），script.js 版號加一。
+// 下次要發公告就改 text、startDate（含當天）與 endDate（「不含當天」的結束日），一併設好 icon、accent（預設 fa-bullhorn、var(--navy)），script.js 版號加一。
 const SITE_NOTICE = {
-  text: "", // 目前沒有公告：日期留空時 siteNoticeActive() 一律為 false
-  startDate: "", // 含當天
-  endDate: "", // 不含當天
+  text: "12/25 部分課程縮課，詳情請見官方網站",
+  startDate: "2026-12-25", // 含當天
+  endDate: "2026-12-26", // 不含當天（12/25 00:00～23:59 顯示）
+  icon: "fa-bookmark", // 圖示 class（沒特別要求就用 fa-bullhorn）
+  accent: "var(--amber)", // 圖示標籤底色（沒特別要求就用 var(--navy)）
 };
 const siteNoticeActive = () => todayIso() >= SITE_NOTICE.startDate && todayIso() < SITE_NOTICE.endDate; // todayIso 來自 common.js
 const showSiteNotice = siteNoticeActive(); // 載入時定一次：頁面開著跨過結束日也不會變成「看得到公告卻被當廣告統計」
@@ -226,7 +228,8 @@ function initAdBanner(){
     banner.removeAttribute("href");
     const tag = banner.querySelector(".ad-banner-tag");
     tag.setAttribute("aria-label", "公告");
-    tag.innerHTML = '<i class="fa-solid fa-fw fa-bullhorn"></i>';
+    tag.innerHTML = `<i class="fa-solid fa-fw ${SITE_NOTICE.icon}"></i>`;
+    tag.style.setProperty("--accent", SITE_NOTICE.accent);
     banner.classList.remove("hidden");
     return;
   }
@@ -1092,7 +1095,12 @@ function hideTooltipElementImmediately(el){
   el.style.transition = prevTransition;
 }
 // 靠右對齊的鈴鐺離螢幕邊緣很近，不夾住的話 tooltip 置中對齊錨點時會超出可視範圍被切掉。
-function positionPillTooltip(rect){
+// modal（showModal）在最上層，掛在 body 的提示會被蓋住：錨點在開著的 dialog 裡就掛進同一個 dialog，否則掛回 body
+// （showPillWarning 與 showHoverTooltip 共用同一個元素，dialog 關掉後提示不能留在隱藏的 dialog 裡），所以掛載放在這裡，量寬度之前。
+function positionPillTooltip(anchorEl){
+  const host = anchorEl.closest("dialog[open]") || document.body;
+  if (pillWarnTooltip.parentNode !== host) host.appendChild(pillWarnTooltip);
+  const rect = anchorEl.getBoundingClientRect();
   const half = pillWarnTooltip.offsetWidth / 2;
   const margin = 8;
   const anchorCenterX = rect.left + rect.width / 2;
@@ -1118,18 +1126,17 @@ function showPillWarning(anchorEl, text, iconClass){
     pillWarnTooltip.appendChild(document.createTextNode(" "));
   }
   pillWarnTooltip.appendChild(document.createTextNode(text));
-  positionPillTooltip(rect);
+  positionPillTooltip(anchorEl);
   pillWarnTooltip.classList.add("visible");
   clearTimeout(pillWarnTimer);
   pillWarnTimer = setTimeout(() => pillWarnTooltip.classList.remove("visible"), 1800);
 }
 function showHoverTooltip(anchorEl, text){
   hideTooltipElementImmediately(voiceTooltipEl); // 避免跟還在淡出的語音聆聽提示疊在一起
-  const rect = anchorEl.getBoundingClientRect();
   pillWarnTooltip.classList.add("wrap"); // 完整內容可能很長，允許換行（showPillWarning 的短提示會把它拿掉）
   // text 含課程/老師名稱（來自爬官網的資料），一律當純文字放，不能用 innerHTML。
   pillWarnTooltip.textContent = text;
-  positionPillTooltip(rect);
+  positionPillTooltip(anchorEl);
   clearTimeout(pillWarnTimer);
   pillWarnTooltip.classList.add("visible");
 }
@@ -1872,10 +1879,10 @@ function isDarkTheme(){
 }
 function renderThemeToggle(){
   const dark = isDarkTheme();
-  themeToggleBtn.innerHTML = dark
-    ? '<i class="fa-solid fa-fw fa-sun"></i>淺色模式'
-    : '<i class="fa-solid fa-fw fa-moon"></i>深色模式';
-  themeToggleBtn.setAttribute("aria-label", dark ? "切換為淺色模式" : "切換為深色模式");
+  const label = dark ? "切換為淺色模式" : "切換為深色模式";
+  themeToggleBtn.innerHTML = `<i class="fa-solid fa-fw ${dark ? "fa-sun" : "fa-moon"}"></i>`;
+  themeToggleBtn.setAttribute("aria-label", label);
+  themeToggleBtn.title = label;
 }
 let themeSwitchTimer = null;
 themeToggleBtn.addEventListener("click", () => {
@@ -3205,7 +3212,7 @@ document.getElementById("resultArea").addEventListener("click", async (e) => {
 });
 
 function showResultView(){
-  setHidden(["filterForm", "favoriteSheet", "mailDisclaimerSheet", "quickLinksSheet"], true);
+  setHidden(["filterForm", "favoriteSheet", "quickLinksSheet"], true);
   fadeInView(document.getElementById("resultView"));
   setCopyMenuOpen(false); // 上一次離開時選單可能還開著
   updateFavoriteHeart();
@@ -3229,64 +3236,43 @@ function fadeInView(el){
   void el.offsetHeight; // 強制 reflow，讓 opacity:0 先套用再拿掉 class 觸發 transition
   el.classList.remove("view-fade-in");
 }
-// 留言區：平常只有信封加一顆筆形鈕，點了橫向展開成輸入框（做法同老師搜尋）。收合不清空草稿（筆形鈕會多一個紅點提示），離開留言頁才清。
-const mailWrap = document.getElementById("mailWrap");
-const mailToggleBtn = document.getElementById("mailToggleBtn");
-const mailClearBtn = document.getElementById("mailClearBtn");
+// 留言：底部按鈕列的信封鈕開 #mailModal（原生 dialog）。關閉視窗不清草稿（信封鈕會多一個白點提示），送出成功或離開通知頁才清。
+const mailModal = document.getElementById("mailModal");
+const mailOpenBtn = document.getElementById("mailOpenBtn");
 const mailInput = document.getElementById("mailContent");
+const mailSendBtn = document.getElementById("mailSendBtn");
+const mailSentOverlay = document.getElementById("mailSentOverlay");
+const MAIL_SENT_CLOSE_MS = 1400; // 顯示「意見已送出」多久後自動關閉視窗
+let mailCloseTimer = 0;
 function syncMailState(){
-  const open = mailWrap.classList.contains("open");
-  mailToggleBtn.classList.toggle("has-draft", !open && mailInput.value.trim() !== "");
-  mailClearBtn.setAttribute("aria-label", mailInput.value === "" ? "收合留言" : "清除留言"); // 沒字時 × 的作用是收合
+  mailOpenBtn.classList.toggle("has-draft", !mailInput.disabled && mailInput.value.trim() !== "");
 }
-function setMailOpen(open){
-  if (mailWrap.classList.contains("open") === open) return;
-  mailWrap.classList.toggle("open", open);
-  mailToggleBtn.setAttribute("aria-expanded", String(open));
+function resetMail(){
+  clearTimeout(mailCloseTimer);
+  mailInput.value = "";
+  mailInput.disabled = false;
+  mailSendBtn.disabled = false;
+  mailSentOverlay.classList.add("hidden");
   syncMailState();
 }
-mailToggleBtn.addEventListener("click", () => {
-  setMailOpen(true);
+mailOpenBtn.addEventListener("click", () => {
+  openModal(mailModal);
   mailInput.focus(); // 同一個點擊手勢內 focus，iOS 才會叫出鍵盤
 });
-mailClearBtn.addEventListener("click", () => {
-  if (mailInput.value === ""){
-    setMailOpen(false);
-    mailToggleBtn.focus();
-    return;
-  }
-  mailInput.value = "";
-  syncMailState();
-  mailInput.focus();
-});
+document.getElementById("mailModalCloseBtn").addEventListener("click", () => mailModal.close());
+mailModal.addEventListener("close", () => { if (mailInput.disabled) resetMail(); }); // Esc、返回手勢、× 都會走到這裡；送出成功後才關的視窗一併清掉狀態
 mailInput.addEventListener("input", syncMailState);
-mailInput.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || e.isComposing) return;
-  e.preventDefault();
-  setMailOpen(false);
-  mailToggleBtn.focus();
-});
 function showMailView(){
   trackEvent("open_reminder_list", {});
   setHidden(["mainFormSheet", "favoriteSheet"], true);
   fadeInView(document.getElementById("reminderView"));
-  fadeInView(document.getElementById("mailView"));
-  setHidden(["searchTrendSheet", "branchStatsSheet", "courseStatsSheet", "teacherStatsSheet", "favoriteStatsSheet", "voiceStatsSheet", "mailDisclaimerSheet", "quickLinksSheet", "mailBackBtnWrap"], false);
-  document.getElementById("mailContent").disabled = false;
-  setHidden(["mailSentOverlay"], true);
-  document.getElementById("mailSendBtn").disabled = false;
-  setMailOpen(false);
+  setHidden(["searchTrendSheet", "branchStatsSheet", "courseStatsSheet", "teacherStatsSheet", "favoriteStatsSheet", "voiceStatsSheet", "quickLinksSheet", "mailBackBtnWrap"], false);
   renderReminderList();
   window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 function showFilterView(){
-  setHidden(["resultView", "backBtnWrap", "reminderView", "mailView", "searchTrendSheet", "branchStatsSheet", "courseStatsSheet", "teacherStatsSheet", "favoriteStatsSheet", "voiceStatsSheet", "mailDisclaimerSheet", "quickLinksSheet", "mailBackBtnWrap"], true);
-  document.getElementById("mailContent").value = "";
-  document.getElementById("mailContent").disabled = false;
-  setHidden(["mailSentOverlay"], true);
-  document.getElementById("mailSendBtn").disabled = false;
-  setMailOpen(false);
-  syncMailState();
+  setHidden(["resultView", "backBtnWrap", "reminderView", "searchTrendSheet", "branchStatsSheet", "courseStatsSheet", "teacherStatsSheet", "favoriteStatsSheet", "voiceStatsSheet", "quickLinksSheet", "mailBackBtnWrap"], true);
+  resetMail();
   // reorderFilterGrids() 用 appendChild 重排分店／課程／老師 grid 裡寬度不一的 pill（flex-wrap），
   // 排序結果會改變換行位置、進而改變 grid 高度；一定要趁 mainFormSheet 還是 display:none
   // 時排完，翻牌後才不會又造成一次 Cloudflare Web Analytics 抓到的 #mainFormSheet CLS。
@@ -3305,15 +3291,13 @@ function showFilterView(){
 }
 document.getElementById("notifyBtn").addEventListener("click", showMailView);
 document.getElementById("mailBackBtn").addEventListener("click", showFilterView);
-document.getElementById("mailSendBtn").addEventListener("click", async () => {
-  const btn = document.getElementById("mailSendBtn");
-  const input = document.getElementById("mailContent");
-  const content = input.value.trim();
+mailSendBtn.addEventListener("click", async () => {
+  const content = mailInput.value.trim();
   if (!content){
-    showPillWarning(btn, "請先輸入內容");
+    showPillWarning(mailSendBtn, "請先輸入內容");
     return;
   }
-  btn.disabled = true;
+  mailSendBtn.disabled = true;
   try{
     const res = await postJson("/sendMessageToAuthor", { content });
     if (!res.ok){
@@ -3326,12 +3310,15 @@ document.getElementById("mailSendBtn").addEventListener("click", async () => {
       throw err;
     }
     trackEvent("send_message", {});
-    input.disabled = true;
-    document.getElementById("mailSentOverlay").classList.remove("hidden");
+    if (!mailModal.open){ resetMail(); return; } // 等回應的途中視窗已關（或離開通知頁）：訊息已送出，但不要在關著的視窗留下「已送出」狀態
+    mailInput.disabled = true; // 輸入框鎖住就代表這次已送出（resetMail 才會解開）
+    mailSentOverlay.classList.remove("hidden");
+    syncMailState();
+    mailCloseTimer = setTimeout(() => mailModal.close(), MAIL_SENT_CLOSE_MS);
   } catch(e){
     console.error(e);
-    showPillWarning(btn, e && e.dailyLimit ? "今天的留言額度已滿，請明天再試" : "送出失敗，請稍後再試");
-    btn.disabled = false;
+    showPillWarning(mailSendBtn, e && e.dailyLimit ? "今天的留言額度已滿，請明天再試" : "送出失敗，請稍後再試");
+    mailSendBtn.disabled = false;
   }
 });
 

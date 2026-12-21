@@ -131,6 +131,7 @@ cd worker && npm run build:pages                            # 發佈 Pages 前�
 國定假日（含補假）當天分店改用假日課表，官方資料沒有任何假日欄位。`script.js` 的 `REDUCED_SCHEDULE_DATES` 是**人工維護的日期清單**，**只看日期**：結果列裡日期在清單內的課（所有分店、所有課）把「週一」這類星期兩字變紅（`.result-reduced-weekday`，用 `--coral`；只改顏色）。**刻意不加「開課時間是整點或 30 分」的條件**：假日課表仍有些課在 :10／:20／:40／:50 開始，會漏標。**每有新的補假就要手動加**；連假裡的週六日若也縮課要一起列；一般週末本來就是假日課表，不要整批列。資料庫只存今天起 8 天內的完整課表，第 8～14 天只有代課，所以 8 天外的假日看不到完整情況。
 
 ### 前端功能地雷（細節見各 docs）
+- **介面風格（極簡少字、圖示優先）**：全站採極簡圖示語言，能用圖示表達（如篩選區塊標籤、對話框標題 `♥+`／`♥✎`、底部操作鈕）就**不額外加文字標題、副標、說明句或會撐大版面的輔助摘要**；純圖示控制項以 `aria-label`／`title` 補足無障礙。
 - **我的最愛**（`docs/favorites-and-theme.md`）：只存 localStorage `wg_favorites`，**沒有 id、用陣列位置辨識**；編輯入口是長按晶片（短按是套用並查詢）；編輯與刪除只送 GA、不打 `/trackFavorite`。**最愛晶片的彩虹／奶油底色與紅綠斜紋樣式（`.fav-rainbow*`、`.fav-cream*`、`.fav-xmas-stripe`、`FAV_RAINBOW_CLASSES`、相關 CSS 變數）要永久保留**，不然已存成那些顏色的最愛會失去底色。沒有最愛時整張「我的最愛」卡用獨立 class `fav-none` 隱藏，**不碰 `hidden`**。
 - **清除記憶**分兩顆按鈕：只清 `FILTER_MEMORY_KEYS` 列的 key，或只清 `wg_favorites`；**不要 `localStorage.clear()`**（`wg_client_id`、`wg_theme` 要保留）；新增「篩選記憶」類 key 要加進 `FILTER_MEMORY_KEYS`。
 - **深色模式**：預設淺色、不跟隨系統，偏好存 `wg_theme=dark`。`--navy` 同時當底色與文字色，所以文字與邊框用 `--navy-ink`。**新增寫死的顏色（hex、rgba）要回頭看深色長怎樣；Chart.js 顏色用 `() => chartTheme().xxx`；`#loadingOverlay` 底色必須是 `var(--paper,#fff)`**。`<meta name="color-scheme">` 由 `theme-init.js` 的 `MutationObserver` 跟著 `data-theme` 同步（預設 `light`），改主題的地方不用各自處理 meta。

@@ -31,7 +31,7 @@
 
 ## 深色模式
 
-預設淺色、**不跟隨系統設定**。通知頁最下面（`#quickLinksSheet`）有切換鈕 `#themeToggleBtn`，目前是淺色就顯示「深色模式」（月亮）、目前是深色就顯示「淺色模式」（太陽），位置在「清除記憶」前面。選了深色才在 localStorage 留下 `wg_theme=dark`，換回淺色就清掉 key；它是偏好、不是篩選記憶，清除記憶不會動它。
+預設淺色、**不跟隨系統設定**。通知頁最下面（`#quickLinksSheet`）有切換鈕 `#themeToggleBtn`，純圖示、沒有文字：目前是淺色就顯示月亮（`aria-label`／`title` 是「切換為深色模式」）、目前是深色就顯示太陽（「切換為淺色模式」），位置在「清除記憶」前面。通知頁最下面這排五顆（深色模式、清除記憶、隱私說明、官網、GitHub）都是純圖示，文字只放在 `aria-label` 與 `title`。選了深色才在 localStorage 留下 `wg_theme=dark`，換回淺色就清掉 key；它是偏好、不是篩選記憶，清除記憶不會動它。
 
 - `theme-init.js`（`index.html` 的 `<head>` 同步載入）開頁時讀 `wg_theme`，在 `<html>` 貼 `data-theme="dark"`，趕在第一次繪製前，才不會先閃白（CSP 不允許 inline script，所以是獨立檔）。切換由 `script.js` 的 `themeToggleBtn` 處理，送 GA 事件 `toggle_theme`（帶 `theme`）。儲存空間被擋時也照樣切換。 `<meta name="color-scheme">`（`index.html`，預設 `light`）由 `theme-init.js` 的 `MutationObserver` 跟著 `data-theme` 同步（切換按鈕與跨年煙火的暫時深色都會改 `data-theme`），讓 CSS 載入前的畫布底色、捲軸與表單元件也跟著；`style.css` 的 `html[data-theme="dark"]` 仍宣告 `color-scheme:dark`，兩邊要一致。
 - `style.css` 最後面的 `html[data-theme="dark"]` 區塊翻轉 CSS 變數、並覆寫寫死的顏色。`--navy` 同時當「底色」與「文字／邊框色」，所以另開 `--navy-ink`（淺色同 navy、深色變亮）給文字與邊框用；`--chart-tip` 是圖表提示框底色。**新增寫死的顏色（hex、rgba）時要回頭看深色長怎樣。**
@@ -40,3 +40,9 @@
 - 只有 `index.html` 載入 `theme-init.js`；`admin.html`、`403.html`、`404.html` 一律淺色（沒檢查過它們在深色下的樣子；403 對海外 IP 也載不到這支腳本）。
 - 切換有 0.3 秒的顏色淡入淡出：`script.js` 在 `<html>` 暫時加 `theme-switching`（約 0.4 秒後移除），`style.css` 最後用 `!important` 的 transition 讓全站一起過場；不常駐（免得干擾平常的 hover 與條紋動畫），`prefers-reduced-motion` 時不做。圖表是 canvas，換色是瞬間的，不跟著淡入淡出。
 - `manifest.json` 的 `background_color` 是寫死的白色，不跟主題（已知限制見 [`known-limitations.md`](known-limitations.md)）。
+
+## 通知頁底部按鈕列與留言視窗
+
+通知頁最下面（`#quickLinksSheet`）是一排**純圖示**按鈕（文字只放在 `aria-label` 與 `title`；QR code 鈕只有 `aria-label`，不放 `title`，不然桌面 hover 的原生提示會跟點擊開的 QR 浮層重疊），順序：留言（`#mailOpenBtn`）、複製網址（`#copyUrlBtn`）、QR code（`#qrCodeBtn`）、深色模式、清除記憶、隱私說明、官網、GitHub（互動、偏好、資訊與外部連結三組，外部連結排最後）。新增按鈕也維持純圖示，並補 `aria-label`。
+- **留言是 `<dialog id="mailModal">`**（右上角 × 關閉，送出鈕靠右），不再有獨立的留言區塊；開啟靠 `openModal()`，並在同一個點擊手勢內 `focus()` 輸入框（iOS 才會叫出鍵盤）。**關閉視窗不清草稿**，信封鈕會多一個白點（`.has-draft`）提示；送出成功後顯示「意見已送出」，約 1.4 秒自動關閉並清掉狀態，離開通知頁（`showFilterView`）也會清（都走 `resetMail()`）。輸入框字級在 iOS／iPadOS 要 16px（`@supports (-webkit-touch-callout:none)` 那條規則）。
+- 隱私說明視窗裡的「香港商世界健身事業有限公司台灣分公司」、「官方網站」、「GitHub」是超連結（`target="_blank" rel="noopener"`）；改文案時連結要保留。
