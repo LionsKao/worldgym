@@ -1,4 +1,4 @@
-# CSS 動畫檢查清單（第一輪：只掃描，尚未修改）
+# CSS 動畫檢查清單（批次 A～D 已上線；其餘是維持現狀或待維護者決定）
 
 > 暫時的清單檔，確認並修完後整份刪除（不長期留在 `docs/`）。依據：`modern-web-guidance` 的 `motion`、`animate-to-from-top-layer`、`animate-element-entry-exit`、`same-document-transitions`、`spinner`，以及 `web-perf` 與 `frontend-design`（動畫只用來回應操作或說明狀態變化）。
 > 專案規則（CLAUDE.md）已納入：所有 `:hover` 包在 `(hover:hover)`、`calc-size()` 與 JS 常數同一個式子、新增寫死顏色要看深色、`#loadingOverlay` 底色、不引入動畫函式庫。
@@ -105,7 +105,7 @@
 | 7.4 | `.modal-overlay` | 已用 `@starting-style`＋`allow-discrete`＋`overlay` | 已是現代作法，維持 | Firefox 離場無動畫（見 #5.2，已知） |
 | 7.5 | 語音音量條 | JS `requestAnimationFrame` 每幀改 6 根的 `transform` | 為了隨機起伏，CSS 做不到；維持 | — |
 
-## 修正批次建議（確認後才動手）
+## 修正批次（A～D 已做；第 5 點是待決定、預設不做）
 
 1. **批次 A（無障礙，建議最先）**：#2.1 至 #2.6。
 2. **批次 B（集中設定）**：第 0 節變數＋#1.1 至 #1.4（含 JS 常數改讀 CSS）。

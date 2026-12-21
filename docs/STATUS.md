@@ -10,6 +10,11 @@
   - 前端已上線 esbuild 壓縮版 `dist/`、本地原版 Font Awesome 6.5.2 SVG 圖示表（`fa-icons.css`，已移除 `cdnjs.cloudflare.com`）、`/filterOptions` 與 `/ads` 本機 SWR 快取、老師按需搜尋與分幀展開、`<script defer>` 與 `<main>` 語意標籤。
   - **Pages 與 Worker 的 Git 自動部署都已關閉，push 到 `main` 不會上線**：Pages 在 `worker/` 跑 `npm run build:pages` 後於 repo 根目錄執行 `wrangler pages deploy dist --branch main`；Worker 在 `worker/` 跑 `npm run deploy`（見 `docs/deploy.md`）。
 
+- **通知頁（首頁「⋮」）改版已上線（Pages；Worker 沒動）**：
+  - 底部按鈕列全是純圖示（`.icon-row`，順序：留言、複製連結、QR、深色模式、清除記憶、隱私、官網、GitHub），分享區塊與留言區塊已刪；留言改成 `#mailModal` 彈窗，隱私說明加了超連結。
+  - 最愛、提醒、語音三份報表在這一頁（老師排行下方，提醒報表併進原本的提醒區塊）；對應的公開端點是 `/publicFavoriteStats`、`/publicReminderStats`、`/publicVoiceStats`（舊的 `/favoriteStats`、`/reminderStats`、`/voiceStats` 已不存在）。
+  - 聖誕彩蛋期間：沒選篩選時查詢鈕是麥克風，選了才是聖誕樹。
+
 - **CSS 動畫調整（`docs/animation-audit.md` 的批次 A～D）已上線**（Pages 與 Worker 都已手動部署；Worker 這次只刪掉 `analytics.js` 兩個沒人呼叫的函式，行為無差別）：
   - A：減少動態效果的漏洞（平滑捲動、展開收合、箭頭旋轉、縮放、載入點、下拉更新回彈）逐項降級。
   - B：`style.css` 的 `:root` 新增 `--dur-fast`／`--dur-base`／`--dur-slow`／`--ease`，transition 改用它們；`script.js` 的 `cssDurationMs()` 讀 `--dur-base`，取代載入遮罩與最愛刪除的寫死毫秒。
@@ -27,10 +32,13 @@
 
 ## 近期到期的限時項目（細節與刪除清單在 `docs/easter-eggs.md`）
 
+- **2026-12-25 縮課公告**：`script.js` 的 `SITE_NOTICE`（台灣時間 12/25 整天，到期自動消失）。12/26 之後把 `text`、`startDate`、`endDate` 清成空字串（`icon`、`accent` 可留著），`script.js` 版號加一，並一併部署。
 - 2026-12-21 ~ 12-26：聖誕彩蛋。2026-12-31 00:00 ~ 2027-01-01 02:00：跨年煙火。過期後依 `docs/easter-eggs.md` 的清單刪（最愛晶片的彩虹與紅綠斜紋樣式要留）。
 
 ## 還沒驗證的項目
 
+- **通知頁改版上線後沒在正式站實際操作過**：只驗了版號與 HTML 結構。沒看過的有：三份報表卡片在正式站的樣子（資料來自 `/public*Stats`）、留言視窗在真的瀏覽器裡開關時 `close` 事件的自然觸發（開發分頁收不到 `close` 事件，只手動送事件驗過邏輯）、輸入法（注音）組字中按 Esc 不會關掉視窗（`common.js` 的全站守衛，只用模擬鍵盤事件驗過）、iPhone 上留言視窗的鍵盤與最大高度。
+- **12/25 縮課公告**：日期判斷用函式驗過，要等到當天才看得到實際顯示。
 - **動畫調整的實際手感**：開發環境只用 `getAnimations()` 與計算樣式驗過時長與屬性（瀏覽器窗格在背景時動畫時間軸不前進），沒親眼看過：按壓縮放 .96 的力道、下拉與留言成功的淡入、對話框與展開收合在換成變數後的觀感、真正開啟系統「減少動態效果」後的各處表現，也沒在 iPhone 實機看過。
 - **iPhone 實機：語音錄音的停止鈕與進度環**。只在桌面瀏覽器用假麥克風測過；沒驗證的有：Safari 上進度環是否勻速縮短（用實際圓周而非 `pathLength`）、按停止後立即轉圈圈、各種結束路徑（提前停止、滿 6 秒、切背景、拒絕權限）後狀態列橘點是否熄滅、6 秒上限對一般長度句子夠不夠、錄音檔大小是否仍在 Worker 256KB 內（看後台 `too_large` 次數）。
 - 複製修正只在正式站頁面注入同樣樣式測過選取內容，沒有實際貼上、也沒在 Safari／Firefox 測過；螢幕閱讀器（VoiceOver、NVDA）朗讀「8點30分」與列表語意都沒實機驗證。

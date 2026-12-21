@@ -4,7 +4,7 @@
 
 ## 後台報表
 
-- `admin.html` 有廣告報表面板與一張 IP 存取紀錄表。最愛、提醒、語音三份報表已搬到首頁（見下面「首頁公開排行」），後台不再有。折線圖用 `common.js` 的 `createLineChart()`（一或兩條線；`updateLineChart()` 換資料）。
+- `admin.html` 有廣告報表面板與一張 IP 存取紀錄表。最愛、提醒、語音三份報表在首頁（見下面「首頁公開排行」），後台沒有。折線圖用 `common.js` 的 `createLineChart()`（一或兩條線；`updateLineChart()` 換資料）。
 - **Y 軸上限由 `niceAxisMax()` 決定**（4 等分、每格是整數），不要改回讓 Chart.js 自己算：左右軸固定 `ticks.count: 5` 才能對齊格線，但數值很小時自動算出的小數刻度四捨五入後會變成「0 0 1 1 1」這種重複標籤。
 - 重抓與清除孤兒資料同一時間只跑一個（`runAction` 的 `actionRunning`，跑的時候兩顆按鈕鎖住），不然終端機輸出會混在一起，Worker 端還會同時跑兩輪爬蟲。
 - 後台的「上架中」跟 Worker 的 `/ads` 一樣比到時與分，不是只比日期。
