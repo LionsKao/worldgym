@@ -105,6 +105,16 @@ export const CASES = [
   { say: "安琪的課", teacher: ["安起"], room: BOTH_ROOMS, note: "安琪 → 安起（同音）" },
   { say: "雄大的課", teacher: ["熊大"], room: BOTH_ROOMS, note: "雄大 → 熊大（同音）" },
   { say: "好豪的課", teacher: ["好豪"], room: BOTH_ROOMS, note: "清單裡有四位同音（好豪／浩浩／皓皓／豪豪）時，講中文名字要選到本人" },
+  { say: "浩浩的課", teacher: ["浩浩"], room: BOTH_ROOMS, note: "精確比對已命中的同音老師，不再被拼音拉進排在前面的好豪" },
+  { say: "大佑的課", teacher: ["大佑"], room: BOTH_ROOMS, note: "精確比對命中老師大佑時，不再被拼音誤中桃園大有分店" },
+  { say: "李名的課", teacher: ["李名"], room: BOTH_ROOMS, note: "精確比對命中老師李名時，不再被拼音誤中台中黎明分店" },
+  { say: "今天天母的課", day: ["today"], branch: ["天母"], hit: ["今天天母"], note: "「今天」與「天母」相接的「天天」不能切開精確詞誤中老師恬恬" },
+  { say: "明天天母的課", day: ["tomorrow"], branch: ["天母"], hit: ["明天天母"], note: "同上，明天天母不能誤中恬恬" },
+  { say: "昨天天母的課", branch: ["天母"], hit: ["天母"], note: "未命中的「昨天」加上精確詞「天母」，也不能橫切進天母誤中恬恬" },
+  { say: "明天甜甜", day: ["tomorrow"], teacher: ["恬恬"], room: BOTH_ROOMS, hit: ["明天甜甜"], note: "精確詞「明天」不受干擾，後段「甜甜」完整對到恬恬並全段標紅" },
+  { say: "今天甜母的課", day: ["today"], branch: ["天母"], hit: ["今天甜母"], note: "「今天」已精確命中，後段「甜母」對到天母而非橫切對到恬恬" },
+  { say: "今田甜母的課", day: ["today"], branch: ["天母"], hit: ["今田甜母"], note: "拼音改依原字數＋類別優先權排序，2 字分店天母優先於 2 字老師恬恬" },
+  { say: "台南西悶", branch: ["台南西門"], hit: ["台南西悶"], note: "整段包住較短精確詞「台南」且涵蓋未命中字「西悶」，仍可由拼音補中台南西門" },
 
   // ===== 沒聽懂與資訊不足 =====
   { say: "你好嗎", result: "no-match" },

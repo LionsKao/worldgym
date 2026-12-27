@@ -194,13 +194,22 @@ function normalizeWithMap(s){
 // boundaries（選填）：允許的切點位置集合；有給的話，比對的起點與終點都必須落在切點上。拼音比對用它，
 // 限制只能從「一個字的開頭」比到「一個字的結尾」：不然「板橋」(banqiao) 會從 ban|qiao 中間切進去，
 // 誤中老師「安起」(anqi)。
-// vocabTerms 的項目可以帶 inner（選填）：詞自己的音節切點（不含頭尾）相對詞開頭的位置集合；有帶的話，比對範圍
-// 裡句子的切點必須跟它完全一致。不然兩個音節接起來剛好等於另一個字的單一音節時會撞到：
-// 吉安 (ji|an) 的拼音 jian 會被任何念 jian 的字（健／間／見）誤中。
-function scanTerms(text, vocabTerms, boundaries){
+// vocabTerms 的項目可以帶：
+//   inner（選填）：詞自己的音節切點（不含頭尾）相對詞開頭的位置集合；有帶的話，比對範圍裡句子的切點
+//     必須跟它完全一致。不然兩個音節接起來剛好等於另一個字的單一音節時會撞到：吉安 (ji|an) 的拼音
+//     jian 會被任何念 jian 的字（健／間／見）誤中。
+//   rankLen（選填）：排序用的原詞長度（拼音比對時用原字數，不是轉成拼音後的字母數，避免 2 字老師
+//     「恬恬」tiantian 8 字母排在 2 字分店「天母」tianmu 6 字母甚至更長的分店前面）。
+// canAccept（選填）：額外過濾回呼 (start, end) => boolean；拼音比對用它避開已被精確比對覆蓋或會橫切
+// 精確詞的片段。
+function scanTerms(text, vocabTerms, boundaries, canAccept){
   const vocab = vocabTerms
     .filter((t) => t.term.length > 0)
-    .sort((a, b) => b.term.length - a.term.length || CATEGORY_PRIORITY[a.category] - CATEGORY_PRIORITY[b.category]);
+    .sort((a, b) =>
+      ((b.rankLen ?? b.term.length) - (a.rankLen ?? a.term.length))
+      || CATEGORY_PRIORITY[a.category] - CATEGORY_PRIORITY[b.category]
+      || b.term.length - a.term.length
+    );
 
   const claimed = new Array(text.length).fill(false);
   // 六個類別名稱直接從 FILTER_GROUPS（script.js 的全域）生出來，不要在這裡另外手寫一份固定清單——
@@ -225,6 +234,7 @@ function scanTerms(text, vocabTerms, boundaries){
           if (!sameSplit) continue;
         }
       }
+      if (canAccept && !canAccept(idx, end)) continue;
       let overlap = false;
       for (let i = idx; i < end; i++){ if (claimed[i]){ overlap = true; break; } }
       if (overlap) continue;
@@ -280,7 +290,7 @@ function matchTranscript(transcript, vocabTerms){
     const pinyinVocab = normalizedVocab
       .filter((t) => /[^\x00-\x7f]/.test(t.term))
       .filter((t) => !HAN_ONLY.test(t.term) || t.term.length >= MIN_PINYIN_SYLLABLES)
-      .map((t) => { const term = toPinyin(t.term); return { ...t, term, inner: syllableSplit(t.term, term) }; })
+      .map((t) => { const term = toPinyin(t.term); return { ...t, term, rankLen: t.term.length, inner: syllableSplit(t.term, term) }; })
       .filter((t) => t.term.length >= MIN_PINYIN_TERM_LEN);
     // starts[i]：第 i 個字的拼音從 pinyinText 的第幾個字母開始；boundaries：所有「字的邊界」（每個字的開頭＋整串結尾），
     // 拼音比對只能從邊界比到邊界，不能從一個字的中間切進去。
@@ -288,17 +298,44 @@ function matchTranscript(transcript, vocabTerms){
     let pos = 0;
     syllables.forEach((s) => { starts.push(pos); pos += s.length; });
     const boundaries = new Set([...starts, pos]);
-    const pinyinScan = scanTerms(pinyinText, pinyinVocab, boundaries);
+    const codePoints = [...text];
+    const hasCharMap = syllables.length === codePoints.length;
+    const charOffsets = [];
+    if (hasCharMap){
+      let uPos = 0;
+      codePoints.forEach((ch) => { charOffsets.push([uPos, uPos + ch.length]); uPos += ch.length; });
+    }
+    const pinyinToTextRange = (start, end) => {
+      let first = -1;
+      let last = -1;
+      for (let i = 0; i < starts.length; i++){
+        if (starts[i] < end && starts[i] + syllables[i].length > start){ if (first < 0) first = i; last = i; }
+      }
+      return first >= 0 ? [charOffsets[first][0], charOffsets[last][1]] : null;
+    };
+    // 拼音只補精確比對沒聽懂的字：候選片段不能橫切進已命中的精確詞中間（例：「今天天母」的「天天」
+    // 切開「今天」與「天母」而誤中老師「恬恬」），也不能整段都在已被精確比對覆蓋的範圍內（例：「大佑」
+    // 再誤中大有分店、「浩浩」拉進好豪）；但整段包住較短精確詞且涵蓋未命中字仍放行（例：「台南西悶」→ 台南西門）。
+    const exactSpans = textSpans.slice();
+    const canAcceptPinyin = hasCharMap ? (start, end) => {
+      const range = pinyinToTextRange(start, end);
+      if (!range) return false;
+      const [cStart, cEnd] = range;
+      let covered = 0;
+      for (const es of exactSpans){
+        if (cEnd <= es.start || cStart >= es.end) continue;
+        if (cStart <= es.start && es.end <= cEnd) covered += es.end - es.start;
+        else return false;
+      }
+      return covered < cEnd - cStart;
+    } : null;
+    const pinyinScan = scanTerms(pinyinText, pinyinVocab, boundaries, canAcceptPinyin);
     FILTER_GROUPS.forEach((name) => { pinyinScan.matched[name].forEach((v) => matched[name].add(v)); });
     groups.push(...pinyinScan.groups);
-    if (syllables.length === text.length){
+    if (hasCharMap){
       pinyinScan.spans.forEach(({ start, end, group }) => {
-        let first = -1;
-        let last = -1;
-        for (let i = 0; i < starts.length; i++){
-          if (starts[i] < end && starts[i] + syllables[i].length > start){ if (first < 0) first = i; last = i; }
-        }
-        if (first >= 0) textSpans.push({ start: first, end: last + 1, group });
+        const range = pinyinToTextRange(start, end);
+        if (range) textSpans.push({ start: range[0], end: range[1], group });
       });
     }
   }
