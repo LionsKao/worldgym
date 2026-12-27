@@ -1,4 +1,5 @@
-import BRANCHES from "./branches-seed.js";
+// 只抓營業中的分店；關店（closed）的分店算「不在清單」，cleanupStaleBranches 會清掉它的舊資料。
+import { ACTIVE_BRANCHES as BRANCHES } from "./branches-seed.js";
 import { nowTaiwanIso, todayIsoTaipei, addDaysIso, pad2, fnv1aHex, SCRAPER_USER_AGENT, OFFICIAL_SITE_TIMEOUT_MS, sendTeamsAlert } from "./util.js";
 
 const SCHEDULE_DAYS_AHEAD = 13;
@@ -244,7 +245,7 @@ async function finalizeFilterOptions(db) {
   return { classNames: classNames.length, teacherNames: teacherNames.length, skipped: false };
 }
 
-// 每次一定跑全部分店：每間分店一個 subrequest（目前 111 間），「單次執行」就用掉一百多個，
+// 每次一定跑全部分店：每間分店一個 subrequest（目前 110 間），「單次執行」就用掉一百多個，
 // 需要 Workers Paid 方案（單次執行 subrequest 上限 1000）才跑得完。
 // 由每日排程（scheduled）跟手動的 /scrapeManual 呼叫。不再支援只重抓單一分店。
 // onProgress(text) 是選用的即時進度回報（給 /scrapeManual 串流給前端終端機用），跟 logger 是分開的兩條輸出。

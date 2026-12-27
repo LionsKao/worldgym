@@ -1,7 +1,10 @@
 // 來源：舊系統 SQL Server 的 Store 表（分店代碼 slug 對應 World Gym 官網 URL 的 find-a-club/{slug}）。
 // 官網的分店清單 AJAX（qryBranchMark）需要複雜的表單狀態才能取得 JSON，不易在伺服器端重現，
 // 所以分店清單改用這份固定資料，只有課表本身是每天即時抓取。
-export default [
+//
+// 陣列位置就是分享網址的短代碼，只能往後附加、不能刪除（刪掉一間，後面所有分店的短代碼都會位移）。
+// 關店的分店留在原位、加上 closed: true 佔住位置；爬蟲、查詢、分店 pill、SSR、sitemap 一律只用 ACTIVE_BRANCHES。
+const BRANCHES = [
   { slug: "taipei-101", name: "101", region: "台北" },
   { slug: "taipei-minsheng", name: "民生", region: "台北" },
   { slug: "taipei-gongguan", name: "公館", region: "台北" },
@@ -42,7 +45,7 @@ export default [
   { slug: "taoyuan-taimall", name: "台茂", region: "桃園" },
   { slug: "taoyuan-neili", name: "內壢", region: "桃園" },
   { slug: "taoyuan-pingzhen", name: "平鎮", region: "桃園" },
-  { slug: "taoyuan-dayou", name: "大有", region: "桃園" },
+  { slug: "taoyuan-dayou", name: "大有", region: "桃園", closed: true },
   { slug: "taoyuan-fuxing", name: "復興", region: "桃園" },
   { slug: "taoyuan-guoqiang", name: "國強", region: "桃園" },
   { slug: "hsinchu-zhonghua", name: "新竹中華", region: "新竹" },
@@ -114,3 +117,7 @@ export default [
   { slug: "changhua-xihu", name: "溪湖", region: "彰化" },
   { slug: "taoyuan-bade", name: "八德", region: "桃園" },
 ];
+
+export default BRANCHES;
+// 營業中的分店（排除 closed）。除了換算短代碼要用完整陣列，其餘地方都用這份。
+export const ACTIVE_BRANCHES = BRANCHES.filter((b) => !b.closed);

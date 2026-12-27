@@ -315,7 +315,7 @@ function matchTranscript(transcript, vocabTerms){
     };
     // 拼音只補精確比對沒聽懂的字：候選片段不能橫切進已命中的精確詞中間（例：「今天天母」的「天天」
     // 切開「今天」與「天母」而誤中老師「恬恬」），也不能整段都在已被精確比對覆蓋的範圍內（例：「大佑」
-    // 再誤中大有分店、「浩浩」拉進好豪）；但整段包住較短精確詞且涵蓋未命中字仍放行（例：「台南西悶」→ 台南西門）。
+    // 再誤中同音分店、「浩浩」拉進好豪）；但整段包住較短精確詞且涵蓋未命中字仍放行（例：「台南西悶」→ 台南西門）。
     const exactSpans = textSpans.slice();
     const canAcceptPinyin = hasCharMap ? (start, end) => {
       const range = pinyinToTextRange(start, end);

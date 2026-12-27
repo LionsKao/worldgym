@@ -1,4 +1,4 @@
-import BRANCHES from "./branches-seed.js";
+import BRANCHES, { ACTIVE_BRANCHES } from "./branches-seed.js";
 import { EXCLUDED_BRANCHES, EXPECTED_MISSING_FROM_SITEMAP } from "./branches-excluded.js";
 import { SCRAPER_USER_AGENT, OFFICIAL_SITE_TIMEOUT_MS, sendTeamsAlert } from "./util.js";
 
@@ -40,10 +40,12 @@ async function notifyTeams(env, added, removed) {
 //   - EXPECTED_MISSING_FROM_SITEMAP：我們已收進來、但官網還沒建分店頁（預售中）→ 不算疑似下架
 export async function scanForNewBranches(env) {
   const sitemapSlugs = await fetchSitemapSlugs();
-  const seedSlugs = new Set(BRANCHES.map((b) => b.slug));
+  // 關店的分店（closed）：官網 sitemap 還留著也不算新增（用完整 seed 判斷），從 sitemap 消失也不算疑似下架（只看營業中）。
+  const allSeedSlugs = new Set(BRANCHES.map((b) => b.slug));
+  const seedSlugs = new Set(ACTIVE_BRANCHES.map((b) => b.slug));
   const excluded = new Set(Object.keys(EXCLUDED_BRANCHES));
   const expectedMissing = new Set(Object.keys(EXPECTED_MISSING_FROM_SITEMAP));
-  const added = [...sitemapSlugs].filter((s) => !seedSlugs.has(s) && !excluded.has(s)).sort();
+  const added = [...sitemapSlugs].filter((s) => !allSeedSlugs.has(s) && !excluded.has(s)).sort();
   const removed = [...seedSlugs].filter((s) => !sitemapSlugs.has(s) && !expectedMissing.has(s)).sort();
 
   if (added.length > 0 || removed.length > 0) {

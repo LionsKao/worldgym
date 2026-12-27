@@ -1,7 +1,8 @@
 import { todayIsoTaipei, addDaysIso } from "./util.js";
-import BRANCHES from "./branches-seed.js";
+import { ACTIVE_BRANCHES } from "./branches-seed.js";
 
-const KNOWN_BRANCH_SLUGS = new Set(BRANCHES.map((b) => b.slug));
+// 只收營業中的分店：關店的分店就算 D1 還有舊資料也查不到。
+const KNOWN_BRANCH_SLUGS = new Set(ACTIVE_BRANCHES.map((b) => b.slug));
 
 // 近窗（正常班）是今天到 +NORMAL_DAYS_AHEAD 天；functions/_lib/scheduleBranches.js 也用這個值
 // 判斷「現在有沒有團體課表」，所以有 export，不要在別處再寫一份。
@@ -13,7 +14,7 @@ const SUBSTITUTE_DAYS_AHEAD = 14;
 // 分店要不要下推進 SQL，看的是這之外還剩多少額度（見 queryClasses 裡的 branchPushedDown）。
 const IN_LIMIT = 30;
 // branch 選很多間時不會下推進 SQL（見下方 queryClasses 裡的說明），這裡只是防濫用的天花板，
-// 目前總共 111 間分店，不會真的卡到使用者。
+// 目前總共 110 間分店，不會真的卡到使用者。
 const BRANCH_LIMIT = 150;
 const ROOM_VALUES = new Set(["團體教室", "飛輪教室"]);
 // 前端（script.js 的 RESULT_COUNT_WARN_LIMIT=250）只要 displayedCount 超過 250 筆就整包不渲染，

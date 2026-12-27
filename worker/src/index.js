@@ -4,7 +4,7 @@ import { runScrape, runScheduledScrape, cleanupStaleBranches } from "./scrape.js
 import { REMIND_MINUTES_OPTIONS, registerReminder, isAllowedPushEndpoint, cancelReminder, listReminders, dispatchDueReminders } from "./reminders.js";
 import { monthlyNameRankingWithYears, monthlySearchTrend, favoriteStatsCombined, adStatsCombined, reminderStatsCombined, rollupAnalyticsEvents } from "./analytics.js";
 import { scanForNewBranches } from "./branchScan.js";
-import BRANCHES from "./branches-seed.js";
+import { ACTIVE_BRANCHES } from "./branches-seed.js";
 import { isRequestAllowed } from "./crawlers.js";
 import { nowTaiwanIso, taiwanMonthKey, taiwanIso, postTeamsCard, sendTeamsAlert, todayIsoTaipei, addDaysIso, ipLimitKey } from "./util.js";
 import { Buffer } from "node:buffer"; // 語音搜尋：讀取音檔與轉 base64（wrangler.toml 已開 nodejs_compat）
@@ -431,7 +431,7 @@ function sanitizeNameList(list, allowed) {
   // 先去重再截斷：一次請求裡同一個名稱只算一次。不然一個請求就能替同一位老師灌 20 次查詢（前端本來就是每個名稱只送一次）。
   return [...new Set(cleaned)].slice(0, MAX_ITEMS_PER_KIND);
 }
-const KNOWN_BRANCH_NAMES = new Set(BRANCHES.map((b) => b.name));
+const KNOWN_BRANCH_NAMES = new Set(ACTIVE_BRANCHES.map((b) => b.name));
 // 老師/課程名單一天才更新兩次（爬蟲跑完），在 isolate 裡快取幾分鐘，不用每次打點都讀 D1 與 JSON.parse。
 // 查不到那一列（還沒爬過）就回空名單、而且不快取，網站這時也沒有任何老師/課程選項可以選。
 const KNOWN_NAMES_TTL_MS = 5 * 60 * 1000;
@@ -654,7 +654,7 @@ async function handleSendMessageToAuthor({ req, env, ctx, origin }) {
 const REMINDER_MAX_TEXT_LENGTH = 100;
 const REMINDER_MAX_ENDPOINT_LENGTH = 1024;
 const REMINDER_MAX_KEY_LENGTH = 128;
-const KNOWN_BRANCH_SLUGS = new Set(BRANCHES.map((b) => b.slug));
+const KNOWN_BRANCH_SLUGS = new Set(ACTIVE_BRANCHES.map((b) => b.slug));
 function isBoundedText(v, required = false, max = REMINDER_MAX_TEXT_LENGTH) {
   return typeof v === "string" && v.length <= max && (!required || v.length > 0);
 }
@@ -1147,7 +1147,7 @@ export default {
 
   async scheduled(event, env, ctx) {
     // 每天台灣時間 03:00、17:00（UTC 19:00、09:00）各自動重抓一次全部分店，見 wrangler.toml 的 cron 設定。
-    // 這支爬蟲對每間分店（目前 111 間）逐一發出 subrequest，「單次執行」就用掉一百多個，
+    // 這支爬蟲對每間分店（目前 110 間）逐一發出 subrequest，「單次執行」就用掉一百多個，
     // 需要 Workers Paid 方案（單次執行 subrequest 上限 1000）才跑得完；免費方案單次執行上限只有 50，會在跑到一半時失敗。
     // 跑完會依結果決定要不要發 Teams 通知（失敗一半以上、整輪丟例外、全站合計 0 筆課程），見 scrape.js 的 runScheduledScrape。
     if (event.cron === "0 19 * * *" || event.cron === "0 9 * * *") {
