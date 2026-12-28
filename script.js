@@ -73,16 +73,27 @@ if (new URLSearchParams(location.search).get("pwa") === "1"){
 
 // 臨時公告（例如颱風提醒）：沿用廣告 banner 的位置，純文字、沒有連結；今天（台灣）早於 endDate 才顯示，
 // 過期自動消失。優先於廣告，公告期間不載入廣告、也不送廣告點擊統計。
-// 下次要發公告就改 text、startDate（含當天）與 endDate（「不含當天」的結束日），一併設好 icon、accent（預設 fa-bullhorn、var(--navy)），script.js 版號加一。
-const SITE_NOTICE = {
-  text: "12/25 部分課程縮課，詳情請見官方網站",
-  startDate: "2026-12-25", // 含當天
-  endDate: "2026-12-26", // 不含當天（12/25 00:00～23:59 顯示）
-  icon: "fa-bookmark", // 圖示 class（沒特別要求就用 fa-bullhorn）
-  accent: "var(--amber)", // 圖示標籤底色（沒特別要求就用 var(--navy)）
-};
-const siteNoticeActive = () => todayIso() >= SITE_NOTICE.startDate && todayIso() < SITE_NOTICE.endDate; // todayIso 來自 common.js
-const showSiteNotice = siteNoticeActive(); // 載入時定一次：頁面開著跨過結束日也不會變成「看得到公告卻被當廣告統計」
+// 下次要發公告就在清單加一筆：text、startDate（含當天）、endDate（「不含當天」的結束日）、icon、accent
+// （沒特別要求就用 fa-bullhorn、var(--navy)），script.js 版號加一。日期不要重疊（只顯示第一筆生效的）；過期的項目下次改公告時順手刪掉。
+const SITE_NOTICES = [
+  {
+    text: "12/31 台北101店 14:00 後停課、全台俱樂部 20:00 後停課，詳情請見官方網站",
+    startDate: "2026-12-31",
+    endDate: "2027-01-01",
+    icon: "fa-bookmark",
+    accent: "var(--amber)",
+  },
+  {
+    text: "1/1～1/3 團體課程縮課，詳情請見官方網站",
+    startDate: "2027-01-01",
+    endDate: "2027-01-04",
+    icon: "fa-bookmark",
+    accent: "var(--amber)",
+  },
+];
+const findSiteNotice = (today) => SITE_NOTICES.find((n) => today >= n.startDate && today < n.endDate);
+const siteNotice = findSiteNotice(todayIso()); // todayIso 來自 common.js；載入時定一次：頁面開著跨過結束日也不會變成「看得到公告卻被當廣告統計」
+const showSiteNotice = !!siteNotice;
 
 // 廣告文案：內容改由 D1 的 ads table 提供（上下架時間 + enabled 開關），
 // 首頁載入時打 /ads 拿目前生效中的廣告，隨機挑一則顯示，同一個工作階段（頁面沒重整）
@@ -224,12 +235,12 @@ function initAdBanner(){
   const el = document.getElementById("adBannerText");
   if (!banner || !el) return;
   if (showSiteNotice){
-    el.textContent = SITE_NOTICE.text;
+    el.textContent = siteNotice.text;
     banner.removeAttribute("href");
     const tag = banner.querySelector(".ad-banner-tag");
     tag.setAttribute("aria-label", "公告");
-    tag.innerHTML = `<i class="fa-solid fa-fw ${SITE_NOTICE.icon}"></i>`;
-    tag.style.setProperty("--accent", SITE_NOTICE.accent);
+    tag.innerHTML = `<i class="fa-solid fa-fw ${siteNotice.icon}"></i>`;
+    tag.style.setProperty("--accent", siteNotice.accent);
     banner.classList.remove("hidden");
     return;
   }
@@ -1487,7 +1498,7 @@ function bindFavoriteLongPress(btn, index, fav){
   });
 }
 // 顏色選項裡的特殊值：不是色碼，晶片改用對應的 class 畫彩虹底色（2026-10 同志遊行彩蛋期間新增的最愛會存成這些值，選色視窗已沒有對應色票，但晶片樣式永久保留）
-// （鮮豔或奶油色系的彩虹各有不會動與流動兩種；聖誕的紅綠斜紋 xmas-stripe）
+// （鮮豔或奶油色系的彩虹各有不會動與流動兩種；聖誕彩蛋期間新增的紅綠斜紋 xmas-stripe 同樣沒有色票、樣式永久保留）
 const FAV_RAINBOW_CLASSES = new Map([
   ["rainbow", "fav-rainbow"], ["rainbow-flow", "fav-rainbow-flow"],
   ["cream", "fav-cream"], ["cream-flow", "fav-cream-flow"],
@@ -1952,14 +1963,13 @@ function hasAnyFilterSelected(){
     name !== "room" && document.querySelector(`#${name}Grid input[name="${name}"]:checked`)
   );
 }
-// 麥克風出現條件故意比 isSearchValid()（只看分店/老師）更嚴格，鍵結 resetFiltersBtn 的灰色條件；
-// 聖誕樹彩蛋只取代「放大鏡」，不影響麥克風：沒選任何篩選時照常是麥克風，選了篩選才換成樹。
+// 麥克風出現條件故意比 isSearchValid()（只看分店/老師）更嚴格，鍵結 resetFiltersBtn 的灰色條件。
 function micEligible(hasAny){
   return isVoiceSupported() && voiceRecognitionState === "idle" && voiceMicPermission !== "denied"
     && !(hasAny ?? hasAnyFilterSelected());
 }
 // 查詢鈕圖示的單一決定點：語音辨識／比對中（"processing"）是轉圈圈；沒選任何篩選且支援語音
-// （或已經按下麥克風、等待中／收音中）是麥克風；其餘是放大鏡，聖誕期間換成樹。查詢送出中（.busy）的轉圈圈由
+// （或已經按下麥克風、等待中／收音中）是麥克風；其餘是放大鏡。查詢送出中（.busy）的轉圈圈由
 // runSearchAndShowResults 自己設定（refreshSubmitIcon 遇到 .busy 直接 return），不經過這裡。
 // mic 由呼叫端算好傳進來（refreshSubmitIcon() 已經算過一次，這裡不用重算一次 micEligible()）。
 function computeSubmitIconClass(mic, recognizing){
@@ -1968,7 +1978,7 @@ function computeSubmitIconClass(mic, recognizing){
   // fa-spin 在使用者開了「減少動態效果」時 Font Awesome 自己會停掉動畫，不用另外處理。
   if (recognizing) return "fa-solid fa-spinner fa-spin";
   if (mic) return "fa-solid fa-microphone";
-  return xmasActive ? "fa-solid fa-tree" : "fa-solid fa-magnifying-glass";
+  return "fa-solid fa-magnifying-glass";
 }
 // 錄音中的視覺（iOS 錄音路徑）：進度環是 index.html 裡的靜態 SVG，只有 .voice-recording 時顯示，
 // 每次重新顯示 CSS 動畫自然從頭跑；動畫時間用 --voice-max 傳給 CSS，來源是 VOICE_RECORD_MAX_MS（跟自動停止的計時器同一個常數）。
@@ -3074,6 +3084,7 @@ function collapseFilterSections(){
 // 每次有新的補假就把日期加進來；過期的日期留著無害，不用刪。
 const REDUCED_SCHEDULE_DATES = new Set([
   "2026-10-24", "2026-10-25", "2026-10-26", // 光復節連假（週六、週日、補假週一）
+  "2027-01-01", "2027-01-02", "2027-01-03", // 元旦連假
 ]);
 function isReducedScheduleClass(c){
   return REDUCED_SCHEDULE_DATES.has(c.date);
@@ -3676,44 +3687,6 @@ downloadImageBtn.addEventListener("click", async () => {
   }
 });
 
-// 彩蛋：聖誕節（下雪與其他聖誕彩蛋共用同一段日期 XMAS_*）：
-//   【下雪】vendor/pure-snow.js／.css（改過的 pure-snow，見檔頭說明），只在期間內才動態載入，平常不下載；
-//      數量由 #snow 的 data-count 決定（桌機 SNOW_COUNT_DESKTOP、手機 SNOW_COUNT_MOBILE）；開了「減少動態效果」就不下。
-//   a. 分頁標題的 💪 換成 🎄（只留一個 emoji）。 b. 標題「課表查詢」改紅綠斜紋（<html> 加 xmas，style.css 的 html.xmas）。
-//   c. 查詢鈕的放大鏡換成樹（fa-tree）。 d. 最愛選色視窗第一格放「紅綠斜紋」限時色票、最後一格的青色藏起來（html.xmas 切換，見 docs/easter-eggs.md）。
-// 期間 2026-12-21 ~ 12-26，結束日是「不含當天」：12/26 當天還有、12/27 零點起不再出現。
-// 網址加 ?xmas=1 可以在期間外預覽全部（含下雪），加 ?snow=1 只預覽下雪（本機測試用）。
-// 過期之後這整段（含 vendor/pure-snow.*、html.xmas、聖誕色票的切換規則）可以刪；已存成紅綠斜紋的最愛照樣顯示（晶片樣式是永久的）。
-const XMAS_START_DATE = "2026-12-21";
-const XMAS_END_DATE = "2026-12-27";
-const SNOW_COUNT_DESKTOP = 60;
-const SNOW_COUNT_MOBILE = 30;
-const xmasParams = new URLSearchParams(location.search);
-const xmasActive = xmasParams.get("xmas") === "1"
-  || (todayIso() >= XMAS_START_DATE && todayIso() < XMAS_END_DATE);
-const snowActive = xmasActive || xmasParams.get("snow") === "1"; // 下雪的期間跟聖誕彩蛋一樣，所以跟著 xmasActive
-if (xmasActive){
-  refreshSubmitIcon(); // 單一決定點在 computeSubmitIconClass()，這裡不另外手動設 className
-  document.documentElement.classList.add("xmas"); // 標題漸層與聖誕色票（style.css）；載入遮罩還蓋著，看不到換樣子的瞬間
-  document.title = "🎄 " + document.title.replace(/^💪\s*/, ""); // 分店頁的標題沒有 💪，一樣在前面補 🎄
-}
-function startSnow(){
-  if (!snowActive || prefersReducedMotion()) return;
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = "vendor/pure-snow.css?v=2";
-  document.head.appendChild(link);
-  const snow = document.createElement("div");
-  snow.id = "snow";
-  snow.setAttribute("aria-hidden", "true");
-  snow.dataset.count = String(window.innerWidth < 600 ? SNOW_COUNT_MOBILE : SNOW_COUNT_DESKTOP);
-  document.body.appendChild(snow);
-  const script = document.createElement("script");
-  script.src = "vendor/pure-snow.js?v=2";
-  script.onload = () => window.createSnow();
-  document.head.appendChild(script);
-}
-
 // 彩蛋：跨年煙火：2026-12-31 00:00 ~ 2027-01-01 02:00（台灣時間，結束時間「不含」那一分鐘）。
 // 流程（init() 收載入遮罩前後）：載入畫面（四塊色塊）還蓋著時，淺色模式的使用者先由白漸變成黑（暫時的深色，不寫 wg_theme）→
 // 收遮罩 → 放一輪煙火（全螢幕透明 canvas、點擊穿透）→ 放完由黑漸變回白 → 彩蛋結束，不會一直放。深色模式的使用者不換色、直接放。
@@ -3727,7 +3700,7 @@ const NEWYEAR_FADE_MS = 1200; // 白↔黑漸變的秒數
 // 煙火程式最多等這麼久：這一步發生在載入遮罩還蓋著的時候（init() 收遮罩之前），沒有上限的話，跨年夜網路擁塞、
 // newyear-fireworks.js 卡住，整個網站就一直停在載入畫面；只是裝飾，等不到就放棄、照常收遮罩。
 const NEWYEAR_LOAD_TIMEOUT_MS = 3000;
-const newYearActive = xmasParams.get("newyear") === "1"
+const newYearActive = new URLSearchParams(location.search).get("newyear") === "1"
   || (taipeiNowStamp() >= NEWYEAR_START && taipeiNowStamp() < NEWYEAR_END);
 const loadNewYearFireworks = createVendorScriptLoader("newyear-fireworks.js?v=7", () => !!window.WGFireworks);
 let newYearTempDark = false; // 目前的深色是不是我們暫時切的
@@ -3889,7 +3862,6 @@ async function init(){
       overlay.classList.add("fade-out");
       setTimeout(() => overlay.remove(), cssDurationMs("--dur-base", 200)); // 等 #loadingOverlay.fade-out 的淡出跑完
     }
-    try { startSnow(); } catch(e){ console.error("彩蛋啟動失敗", e); } // 只是裝飾，出錯就算了
     if (newYearReady){
       try { startNewYearFireworks(); } catch(e){ console.error("彩蛋啟動失敗", e); }
     }

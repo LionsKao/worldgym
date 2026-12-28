@@ -41,7 +41,6 @@
 ├── vendor/chart.umd.min.js              # Chart.js（vendor 進來，不吃 CDN）
 ├── vendor/html2canvas.min.js            # html2canvas（結果頁「下載圖片」用，點了才動態載入，同樣 vendor 進來）
 ├── vendor/pinyin-pro.min.js             # 拼音轉換（語音搜尋的同音字容錯用，由 voice-search.js 非同步載入）
-├── vendor/pure-snow.css / .js           # 聖誕下雪彩蛋，只在期間內動態載入（過期可刪）
 ├── manifest.json / sw.js / icons/       # PWA 設定與 Service Worker（推播提醒用）
 ├── GA_EVENTS.md                         # 前端送出的 GA4 事件清單
 ├── 403.html / 404.html / robots.txt / sitemap.xml / llms.txt   # sitemap.xml 與 llms.txt 是動態版失敗時的備援靜態檔

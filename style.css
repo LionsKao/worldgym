@@ -56,9 +56,6 @@ body{
 .hero h1:focus{ outline:none; } /* 只是返回後給螢幕閱讀器的落點（script.js showFilterView），不是可操作的控制項 */
 .hero h1 .c1{ color:var(--coral); }
 .hero h1 .c2{ color:var(--navy-ink); }
-/* 聖誕彩蛋（script.js 的 XMAS_END_DATE，到 2026-12-27 零點）：標題改紅綠相間的 45° 斜紋（每條寬 14px，看得出寬度、只有兩個顏色），做法同上；html.xmas 由 script.js 載入時加上。 */
-html.xmas .hero h1{ background:repeating-linear-gradient(135deg,#c8453e 0,#c8453e 14px,#2f8f5b 14px,#2f8f5b 28px); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 1px 0 rgba(0,0,0,.14)); }
-html.xmas .hero h1 .c1, html.xmas .hero h1 .c2{ color:transparent; }
 
 .stripe-bar{
   height:10px; border-radius:6px; overflow:hidden; display:flex; margin:0 auto 26px; max-width:420px;
@@ -118,7 +115,7 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
 .search-wrap.open .search-toggle{ border-color:transparent; background:transparent; }
 @media (hover:hover){ .search-wrap:not(.open) .search-toggle:hover{ border-color:var(--accent); color:var(--accent); } }
 .search-wrap .section-search{
-  height:31px; margin:0; padding:0 36px 0 44px; line-height:normal;
+  height:31px; margin:0; padding:0 36px 0 44px; line-height:normal; font-size:12.5px;
   opacity:0; visibility:hidden; transition:opacity var(--dur-base) var(--ease), visibility 0s linear var(--dur-base); /* 收合時等動畫跑完才 hidden */
 }
 .search-wrap.open .section-search{ opacity:1; visibility:visible; transition:opacity var(--dur-base) var(--ease); } /* 展開要立刻 visible，focus() 才進得去 */
@@ -613,9 +610,6 @@ fieldset{ border:none; margin:0 0 26px; padding:0; }
   .fav-icon-options, .fav-color-options{ grid-template-columns:repeat(7, 28px); }
   .fav-icon-options label, .fav-color-options label{ width:28px; height:28px; }
 }
-#favColor-xmas-stripe + label{ background:var(--xmas-stripe); background-origin:border-box; }
-/* 聖誕的「紅綠斜紋」色票同樣是限時的（script.js 的 XMAS_END_DATE，到 2026-12-27 零點）：期間內（html.xmas）放在第一格、並把最後一格的青色藏起來（維持 14 顆），過期換回來；已存成紅綠斜紋的最愛不受影響。 */
-html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replaced{ display:none; }
 .fav-item{
   display:inline-flex; align-items:center; box-sizing:border-box; height:31px;
   padding:0 14px; border-radius:999px; border:none; cursor:pointer;
@@ -721,6 +715,20 @@ html:not(.xmas) .fav-color-pill.xmas-only, html.xmas .fav-color-pill.xmas-replac
    **要放在 .section-search 與 .mail-textarea 自己的 font-size 之後**（同優先權，後面的贏），不然 16px 被蓋回去。-webkit-touch-callout 只有 iOS／iPadOS 的 WebKit 認得。 */
 @supports (-webkit-touch-callout:none){
   .section-search, .mail-textarea{ font-size:16px; }
+  /* 老師搜尋與留言框要看起來是 12.5px（跟膠囊同大小）：字級維持 16px（不觸發放大），整個框用 scale 縮小。
+     因為邊框、內距、圓角會跟著縮，尺寸一律先除以 --ios-scale。
+     搜尋框改絕對定位，撐大的未縮放尺寸不佔版面；留言框高度固定（不隨內容長高），用負的下外距收掉縮放多出的高度。 */
+  .search-wrap .section-search, .mail-textarea{ --ios-scale:.78125; font-size:16px; width:calc(100% / var(--ios-scale)); border-width:calc(1.5px / var(--ios-scale)); transform:scale(var(--ios-scale)); transform-origin:0 0; }
+  .search-wrap .section-search{
+    position:absolute; left:0; top:0; height:calc(31px / var(--ios-scale));
+    padding:0 calc(36px / var(--ios-scale)) 0 calc(44px / var(--ios-scale));
+  }
+  .mail-modal-field{ display:flow-root; } /* 輸入框的負下外距不能穿出外層，否則「已送出」遮罩會比框高 */
+  .mail-textarea{
+    --mail-height:120px; field-sizing:fixed; height:calc(var(--mail-height) / var(--ios-scale)); max-block-size:none;
+    margin-bottom:calc(var(--mail-height) - var(--mail-height) / var(--ios-scale));
+    padding:calc(10px / var(--ios-scale)) calc(14px / var(--ios-scale)); border-radius:calc(16px / var(--ios-scale));
+  }
 }
 .mail-sent-overlay{
   position:absolute; inset:0; display:flex; align-items:center; justify-content:center;

@@ -56,12 +56,12 @@ World Gym 台灣課表查詢網站。純靜態前端 + Cloudflare Worker API + D
 | 語音搜尋（桌面／Android 原生辨識，iOS 錄音上傳 Workers AI） | `script.js`、`voice-search.js`、`/transcribeVoice` | `docs/voice-search.md` |
 | 課前推播提醒（PWA） | `sw.js`、`worker/src/reminders.js` | `docs/reminders.md` |
 | 縮課日星期標紅（人工維護日期清單） | `script.js` 的 `REDUCED_SCHEDULE_DATES` | 下面「縮課日標記」 |
-| 首頁廣告橫幅與臨時公告 | `script.js` 的 `initAdBanner()`、`SITE_NOTICE`、D1 `ads` | `docs/data-pipeline.md` |
+| 首頁廣告橫幅與臨時公告 | `script.js` 的 `initAdBanner()`、`SITE_NOTICES`、D1 `ads` | `docs/data-pipeline.md` |
 | 首頁公開排行與最愛／提醒／語音報表、後台（登入、廣告報表、手動重抓） | `script.js`、`admin.html`、`admin.js`、`worker/src/analytics.js` | `docs/admin-and-stats.md` |
 | 台灣 IP 限制與爬蟲例外 | `functions/_middleware.js`、`worker/src/crawlers.js` | `docs/access-control.md` |
 | 給爬蟲與 AI 看的內容（分店頁注入、動態 sitemap、llms.txt、JSON-LD） | `functions/`、`functions/_lib/` | `docs/ssr.md` |
 | 靜態資源快取與版號、安全標頭與 CSP | `_headers` | `docs/static-assets-and-csp.md` |
-| 限時彩蛋：聖誕、跨年煙火 | `script.js`、`style.css`、`newyear-fireworks.js`、`vendor/pure-snow.*` | `docs/easter-eggs.md`（過期整段刪） |
+| 限時彩蛋：跨年煙火 | `script.js`、`style.css`、`newyear-fireworks.js` | `docs/easter-eggs.md`（過期整段刪） |
 
 ## Commands
 
@@ -114,7 +114,7 @@ cd worker && npm run build:pages                            # 發佈 Pages 前�
 - **官網課表 API 出錯時 HTTP 狀態仍是 200**（`status:false`、有 `exception`）：必須當成失敗丟錯，不能當空陣列（否則官網一出錯就清空整間分店）；對官網的請求一律帶逾時 `OFFICIAL_SITE_TIMEOUT_MS`。
 - **事件表（`*_events`）只保留當月**，每月 cron 壓縮進 `*_monthly`。改動會碰這些表的查詢前先用 `EXPLAIN QUERY PLAN` 確認索引，索引只留真的用到的；**每月壓縮每個月份是一個 `db.batch()`，用 `INSERT ... SELECT` 現算並在同一批刪明細，不要改成先 SELECT 回 JS 再 INSERT**（兩輪同時跑會把月度總數蓋成 0）。
 - **`schema.sql` 只能對全新資料庫執行**；既有正式庫要在 `worker/migrations/` 新增檔案，用 `wrangler d1 execute --remote --file=` 執行。
-- **`ads`**：橫幅 `#adBanner` 在 `index.html` 預設 `hidden`，不要改回顯示。臨時公告是 `script.js` 的 `SITE_NOTICE`（`text`、`startDate`、`endDate`），優先於廣告；發新公告就改它並把 `script.js` 版號加一，不走 `ads` 資料表、不需要 migration。公告文字別超過約 48 字（手機 375px 寬會被 `-webkit-line-clamp:3` 截掉），也不要替分店宣布停課（本站非官方，一律請大家看官網公告）。
+- **`ads`**：橫幅 `#adBanner` 在 `index.html` 預設 `hidden`，不要改回顯示。臨時公告是 `script.js` 的 `SITE_NOTICES` 清單（每筆 `text`、`startDate`、`endDate`），優先於廣告；發新公告就加一筆並把 `script.js` 版號加一，不走 `ads` 資料表、不需要 migration。公告文字別超過約 48 字（手機 375px 寬會被 `-webkit-line-clamp:3` 截掉），也不要替分店宣布停課（本站非官方，一律請大家看官網公告）。
 
 ### 其他子系統摘要（細節在對應 docs，改前先讀）
 
@@ -141,7 +141,7 @@ cd worker && npm run build:pages                            # 發佈 Pages 前�
 - **舊瀏覽器備援集中在 `common.js` 最前面的相容區塊**（`toSorted`、`Promise.withResolvers`、`<dialog>`）：新用的 API 若還不是 Baseline widely available，備援加在那裡，不要散在各處。
 - **課程／老師展開區塊（`.collapsible`）有兩條路**：支援 `calc-size()`（Chrome／Edge 129+）由 CSS 直接做高度動畫；其他瀏覽器走 inline `max-height` 快照（`setSectionExpanded`）。`style.css` 的 `@supports` 條件與 `script.js` 的 `COLLAPSIBLE_USES_CSS_SIZE` 必須是同一個式子；`#courseWrap` 的 id 優先權比 `.collapsible.expanded` 高，兩條路都要另外寫 `#courseWrap.expanded`。
 - **語音搜尋**（`docs/voice-search.md`，改前先讀；對所有人開放、沒有開關）：篩選頁**完全沒勾選任何篩選**時查詢鈕變麥克風，比對出條件後**沒有確認畫面**，直接勾選並送出。**`#filterForm` 的文字輸入按 Enter 會觸發表單送出（沒勾篩選時等於按下麥克風）**，所以搜尋老師框在 `micEligible()` 時攔下 Enter；表單新增任何文字輸入都要照辦。**SpeechRecognition 有三條硬規定**（點擊到 `start()` 之間不能有 `await`、拿到結果的 session 不要手動 `abort()`／`stop()`、收尾先 `detachRecognitionHandlers()`）與**每個等待都要有上限**，細節在 docs。`starting` 起就鎖住會改篩選的控制項（新增這類控制項要加進 `setVoiceRecordingLock`）。iOS／iPadOS 改錄音上傳 `POST /transcribeVoice`（音檔不寫 D1／KV、不進 log，限制不要放寬）；`index.html` 的 `#privacyModal` 有「語音會離開使用者裝置」的揭露，**改變音檔處理方式要同步改這句**。
-- **限時彩蛋**（`docs/easter-eggs.md`，**改彩蛋或過期後要刪之前先讀**）：聖誕節（12/21～12/26）、跨年煙火（12/31 00:00～1/1 02:00）。日期用台灣時間判斷、過期自動不再出現，網址加參數（`?xmas=1`、`?snow=1`、`?newyear=1`）可在期間外預覽。煙火載入有上限 `NEWYEAR_LOAD_TIMEOUT_MS`，不能拖住載入遮罩。**過期後整段刪，唯一要留的是最愛晶片的彩虹底色與紅綠斜紋樣式。**
+- **限時彩蛋**（`docs/easter-eggs.md`，**改彩蛋或過期後要刪之前先讀**）：跨年煙火（12/31 00:00～1/1 02:00）。日期用台灣時間判斷、過期自動不再出現，網址加參數（`?newyear=1`）可在期間外預覽。煙火載入有上限 `NEWYEAR_LOAD_TIMEOUT_MS`，不能拖住載入遮罩。**過期後整段刪，唯一要留的是最愛晶片的彩虹底色與紅綠斜紋樣式。**
 
 網站沒有帳號系統：「幾個人」的統計靠前端 `localStorage` 的匿名 `wg_client_id`，後端 `COUNT(DISTINCT clientId)` 估算，不對應真實身分。
 

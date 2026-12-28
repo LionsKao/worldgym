@@ -14,7 +14,7 @@ voice-search.js                      語音搜尋比對引擎，第一次點麥�
 newyear-fireworks.js                 跨年煙火彩蛋，只在期間內動態載入；過期可刪
 manifest.json / sw.js / icons/       PWA + Service Worker。short_name 與 apple-mobile-web-app-title 必須維持四字「課表查詢」
 admin.html / admin.js                後台：登入、報表（Chart.js）、手動重抓與清除孤兒資料
-vendor/                              chart.umd.min.js、html2canvas.min.js、pinyin-pro.min.js、pure-snow.*（vendor 進來不吃 CDN）
+vendor/                              chart.umd.min.js、html2canvas.min.js、pinyin-pro.min.js（vendor 進來不吃 CDN）
 403.html / 404.html / robots.txt / llms.txt / sitemap.xml   sitemap.xml 與 llms.txt 是動態版失敗時的備援靜態檔；403.html 為海外 IP 擋頁
 GA_EVENTS.md                         前端送出的 GA4 事件清單
 _headers                             安全標頭與 CSP、Permissions-Policy、CSS／JS／icon 的 30 天快取

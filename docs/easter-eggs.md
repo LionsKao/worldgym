@@ -1,18 +1,8 @@
-# 限時彩蛋（聖誕、跨年煙火）與過期清單
+# 限時彩蛋（跨年煙火）與過期清單
 
 > CLAUDE.md 只留摘要與地雷；這份是現行完整設計與過期後的刪除清單。改彩蛋、或過期後要刪之前先讀。
 
 日期一律用台灣時間判斷、過期自動不再出現；網址加參數可以在期間外預覽。明年要再用就改日期。
-
-## 聖誕節
-
-全部彩蛋 **2026-12-21 ~ 12-26**（`script.js` 的 `XMAS_START_DATE`／`XMAS_END_DATE`，結束日 `2026-12-27` 不含當天）。下雪沒有自己的日期常數，`snowActive` 直接跟著 `xmasActive`。網址加 `?xmas=1` 預覽全部（含下雪），`?snow=1` 只預覽下雪。期間內載入時在 `<html>` 加 `xmas`（載入遮罩還蓋著，看不到換樣子的瞬間）。下面五項都跟隨同一段日期：
-
-- **下雪**：`startSnow()` 在 `init()` 收掉載入遮罩後啟動，**只在期間內才動態載入** `vendor/pure-snow.js`／`vendor/pure-snow.css`（改自開源的 pure-snow，改了什麼寫在兩個檔案的檔頭註解：不自動執行、不監聽 resize、雪花不要太淡太小、淺色主題用淡藍色雪花〔白色在米白底看不見〕、不用 drop-shadow 濾鏡）。數量用 `#snow` 的 `data-count` 控制：桌機 `SNOW_COUNT_DESKTOP`（60）、手機 `SNOW_COUNT_MOBILE`（30），實際雪花片數是 count − 1；開了「減少動態效果」就不下；`#snow` 點擊穿透、z-index 900。檔案放在 `vendor/`，沿用 `/vendor/*` 的 30 天快取，所以**改了內容要把 `script.js` 裡的 `?v=` 加一**（`check:versions` 已涵蓋 `link.href`）。
-- **查詢鈕**（`#scheduleSubmitBtn`）的放大鏡換成樹（`fa-tree`）：圖示 class 集中在 `computeSubmitIconClass()` 這個單一決定點（只取代放大鏡；沒選任何篩選時仍是麥克風，不要讓樹蓋過語音），查詢中的轉圈圈結束後也回到它，不要直接寫死放大鏡或在別處另開一條判斷。
-- **分頁標題**的 💪 換成 🎄（只留一個 emoji；分店頁標題沒有 💪，就在前面補 🎄）。靜態 HTML 的 `<title>` 不變，爬蟲看到的不受影響。
-- **標題「課表查詢」**改紅綠相間的 45° 斜紋（只有紅綠兩色、每條寬 14px，不要漸層）：`style.css` 的 `html.xmas .hero h1`。
-- **最愛的顏色多一顆限時色票「紅綠斜紋」**（`xmas-stripe`，晶片加 `.fav-xmas-stripe`，不會動、45° 糖果斜紋，顏色是 `--xmas-stripe`）：只在期間內放在選色視窗**第一格**，並把最後一格的青色 `#207f8a` 藏起來（維持 14 顆）；`index.html` 的 `.xmas-only`／`.xmas-replaced` 由 `html.xmas` 切換，沒有 JS，期間後換回青色。**已存成紅綠斜紋的最愛不受影響**：晶片樣式與 `FAV_RAINBOW_CLASSES` 永久保留，過期後只是選色視窗選不到（編輯時整組不勾、儲存沿用原值）。
 
 ## 跨年煙火（2026-12-31 00:00 ~ 2027-01-01 02:00）
 
@@ -35,7 +25,7 @@
 
 - 「圓點煙火」：沒有拖尾的圓點爆開——在畫面上方「啪」一下冒出一小團約 30 顆圓點（直徑約 6 pt），散成一圈、輕微下垂，各點在 1 秒多內**陸續**消失（不是同時淡出）；每發一種顏色（金、橘、紫、銀藍），另夾 3～5 顆較亮、壽命較長、往內側留的奶白亮點。
 - 在這之上有火箭（帶漸細尾巴的亮點先快後慢衝到定點，0.55～0.8 秒）與三種爆法：圓環（45%）、牡丹（填滿的球、速度從慢到快、帶短拖尾、四成機率內圈換色，35%）、柳枝（金色、慢、壽命長、重力大、長拖尾往下垂，20%），以及最後的收尾連放。想回到純圓點就把 `explode()` 固定走圓環那一支、並讓 `launch()` 的火箭直接略過。
-- 畫法：全螢幕透明 `<canvas>`（`z-index:900`，跟下雪一樣在內容之上、彈出視窗〔1000 以上〕之下，`pointer-events:none`）。爆點在畫面高度 10%～38%；粒子有輕微阻力與重力、後段（最後 30% 壽命）淡出；桌機（寬度大於 393）依寬度放大到最多 1.8 倍，手機（寬度 < 600）粒子數少一些。**不用發光濾鏡或加法混色**（單純畫實心圓與線）。`dt` 設 0.05 秒上限，分頁切到背景再回來不會一次補放一大堆。
+- 畫法：全螢幕透明 `<canvas>`（`z-index:900`，在內容之上、彈出視窗〔1000 以上〕之下，`pointer-events:none`）。爆點在畫面高度 10%～38%；粒子有輕微阻力與重力、後段（最後 30% 壽命）淡出；桌機（寬度大於 393）依寬度放大到最多 1.8 倍，手機（寬度 < 600）粒子數少一些。**不用發光濾鏡或加法混色**（單純畫實心圓與線）。`dt` 設 0.05 秒上限，分頁切到背景再回來不會一次補放一大堆。
 
 **測試提示**：
 
@@ -45,6 +35,5 @@
 
 ## 過期後可以刪的清單
 
-- **聖誕**：`startSnow`／`SNOW_COUNT_*`／`XMAS_*`／`xmasActive`、`vendor/pure-snow.*`、`html.xmas` 標題規則、`.xmas-only`／`.xmas-replaced` 與 `#favColor-xmas-stripe` 色票。
 - **跨年煙火**：`script.js` 的 `NEWYEAR_*`／`newYearActive`／`loadNewYearFireworks`／`startNewYearFireworks`（含 `init()` 裡的呼叫）、`newyear-fireworks.js`、`_headers` 的 `/newyear-fireworks.js` 規則、`common.js` 的 `taipeiNowStamp()`（沒有其他地方用）。
 - **一定要留**：最愛晶片的 `.fav-xmas-stripe` 與 `--xmas-stripe`，以及彩虹／奶油底色樣式（`.fav-rainbow*`、`.fav-cream*`、`FAV_RAINBOW_CLASSES`、相關 CSS 變數），見 [`favorites-and-theme.md`](favorites-and-theme.md)。
